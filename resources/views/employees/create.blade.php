@@ -53,6 +53,31 @@
                 </select>
             </div>
 
+            <!-- BAG-ONG DUGANG: EMAIL UG PASSWORD (Tailwind na ang style) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="email" class="block text-sm font-semibold text-slate-700 mb-2">Email Address</label>
+                    <input type="email" name="email" id="email" value="{{ old('email') }}"
+                           required
+                           class="w-full px-4 py-3 border border-slate-200 rounded-xl
+                                  focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                    @error('email')
+                        <span class="text-red-500 text-sm mt-1 block">{{ $message }}</span>
+                    @enderror
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-semibold text-slate-700 mb-2">Password</label>
+                    <input type="password" name="password" id="password"
+                           required minlength="8"
+                           class="w-full px-4 py-3 border border-slate-200 rounded-xl
+                                  focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                    @error('password')
+                        <span class="text-red-500 text-sm mt-1 block">{{ $message }}</span>
+                    @enderror
+                </div>
+            </div>
+
+            <!-- BUTTONS -->
             <div class="flex gap-3 pt-3">
                 <button type="submit"
                         class="px-6 py-3 rounded-xl bg-[#E31E24] hover:bg-red-700 text-white font-semibold
@@ -65,6 +90,7 @@
                     Cancel
                 </a>
             </div>
+            
         </form>
 
     </div>

@@ -100,10 +100,10 @@ Route::middleware('auth')->group(function () {
         ->name('activity-logs.show');
 
     // =================================================
-    // MANAGER ONLY
+    // ADMIN & MANAGER
     // =================================================
 
-    Route::middleware('role:Manager')->group(function () {
+    Route::middleware('role:Admin,Manager')->group(function () {
         // =================================================
         // DAILY TRANSACTION REPORT
         // =================================================
@@ -183,6 +183,7 @@ Route::middleware('auth')->group(function () {
             'stock-movements',
             StockMovementController::class
         )->except(['edit', 'update', 'destroy']);
+        
         Route::resource('users',
             UserController::class
         );
@@ -203,10 +204,10 @@ Route::middleware('auth')->group(function () {
     });
 
     // =================================================
-    // MANAGER + CASHIER
+    // ADMIN, MANAGER + CASHIER
     // =================================================
 
-    Route::middleware('role:Manager,Cashier')->group(function () {
+    Route::middleware('role:Admin,Manager,Cashier')->group(function () {
 
         Route::get(
             'orders',
@@ -253,10 +254,10 @@ Route::middleware('auth')->group(function () {
     });
 
     // =================================================
-    // MANAGER + KITCHEN STAFF
+    // ADMIN, MANAGER + KITCHEN STAFF
     // =================================================
 
-    Route::middleware('role:Manager,Kitchen Staff')->group(function () {
+    Route::middleware('role:Admin,Manager,Kitchen Staff')->group(function () {
 
         Route::post(
             '/kitchen/batches',

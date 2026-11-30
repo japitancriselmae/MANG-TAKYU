@@ -3,23 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
+use App\Models\User;
 use App\Models\Role;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 
 class EmployeeController extends Controller
 {
     /**
-     * Admin can VIEW but cannot modify employees.
-     * Only Manager can manage the employee list.
+     * Admin and Manager can manage employees.
      */
     private function requireManager(): void
     {
         $role = auth()->user()->employee?->role?->role_name;
 
-        if ($role !== 'Manager') {
-            abort(403, 'Only the Manager can manage employees.');
+        // Gi-allow na nato ang Admin ug Manager
+        if (!in_array($role, ['Admin', 'Manager'], true)) {
+            abort(403, 'Only Admin and Manager can manage employees.');
         }
     }
 
@@ -37,7 +39,8 @@ class EmployeeController extends Controller
     {
         $this->requireManager();
 
-        $roles = Role::where('role_name', '!=', 'Admin')
+        // Diri nimo makita ang mga roles (Cashier, Kitchen, etc.)
+        $roles = Role::whereNotIn('role_name', ['Admin', 'Manager'])
             ->orderBy('role_id')
             ->get();
 
@@ -48,20 +51,37 @@ class EmployeeController extends Controller
     {
         $this->requireManager();
 
+        // Gidungagan nato og email ug password validation
         $validated = $request->validate([
             'role_id' => ['required', 'exists:roles,role_id'],
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'status' => ['required', 'in:Active,Inactive'],
+            'email' => ['required', 'email', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'],
         ]);
 
         DB::transaction(function () use ($validated, $activityLogger): void {
-            $employee = Employee::create($validated);
+            // 1. I-save ang Employee
+            $employee = Employee::create([
+                'role_id' => $validated['role_id'],
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'status' => $validated['status'],
+            ]);
+
+            // 2. I-save ang User Account (Automatic na)
+            User::create([
+                'employee_id' => $employee->employee_id, // I-link sa employee
+                'name' => $validated['first_name'] . ' ' . $validated['last_name'],
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
+            ]);
 
             $activityLogger->record(
                 action: 'employee.created',
                 module: 'employees',
-                description: 'Employee created.',
+                description: 'Employee and login account created.',
                 subject: $employee,
                 newValues: $this->auditValues($employee),
             );
@@ -69,7 +89,7 @@ class EmployeeController extends Controller
 
         return redirect()
             ->route('employees.index')
-            ->with('success', 'Employee created successfully.');
+            ->with('success', 'Employee and login account created successfully.');
     }
 
     public function show(Employee $employee)
@@ -83,14 +103,13 @@ class EmployeeController extends Controller
     {
         $this->requireManager();
 
-        // Cannot edit the Admin's own employee record
         if (($employee->role?->role_name ?? '') === 'Admin') {
             return redirect()
                 ->route('employees.index')
                 ->withErrors(['employee' => 'The Admin employee record is protected.']);
         }
 
-        $roles = Role::where('role_name', '!=', 'Admin')
+        $roles = Role::whereNotIn('role_name', ['Admin', 'Manager'])
             ->orderBy('role_id')
             ->get();
 
@@ -114,6 +133,9 @@ class EmployeeController extends Controller
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'status' => ['required', 'in:Active,Inactive'],
+            // Sa update, i-ignore ang kaugalingong email sa user
+            'email' => ['required', 'email', 'unique:users,email,' . $employee->user?->id],
+            'password' => ['nullable', 'string', 'min:8'], // Optional nalang ang password kung mag-edit
         ]);
 
         DB::transaction(function () use ($validated, $employee, $activityLogger): void {
@@ -122,7 +144,28 @@ class EmployeeController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
             $oldValues = $this->auditValues($employee);
-            $employee->update($validated);
+            
+            // 1. I-update ang Employee
+            $employee->update([
+                'role_id' => $validated['role_id'],
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'status' => $validated['status'],
+            ]);
+            
+            // 2. I-update ang User Account
+            if ($user = $employee->user) {
+                $userData = [
+                    'name' => $validated['first_name'] . ' ' . $validated['last_name'],
+                    'email' => $validated['email'],
+                ];
+                // Kung naay gi-type nga bag-ong password, ilisi
+                if (!empty($validated['password'])) {
+                    $userData['password'] = Hash::make($validated['password']);
+                }
+                $user->update($userData);
+            }
+
             $employee->load('role');
             $newValues = $this->auditValues($employee);
 
@@ -131,7 +174,7 @@ class EmployeeController extends Controller
                     ? 'employee.deactivated'
                     : 'employee.updated',
                 module: 'employees',
-                description: 'Employee information updated.',
+                description: 'Employee information and account updated.',
                 subject: $employee,
                 oldValues: $oldValues,
                 newValues: $newValues,
@@ -140,7 +183,7 @@ class EmployeeController extends Controller
 
         return redirect()
             ->route('employees.index')
-            ->with('success', 'Employee updated successfully.');
+            ->with('success', 'Employee and account updated successfully.');
     }
 
     public function destroy(Employee $employee, ActivityLogger $activityLogger)
@@ -163,7 +206,7 @@ class EmployeeController extends Controller
 
         if (
             $employee->user()->exists()
-            && ! in_array($roleName, ['Cashier', 'Kitchen Staff'], true)
+            && ! in_array($roleName, ['Cashier', 'Kitchen'], true)
         ) {
             return back()->withErrors([
                 'employee' => 'You are not authorized to delete this employee account.',

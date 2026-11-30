@@ -4,21 +4,24 @@ namespace Database\Seeders;
 
 use App\Models\Role;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class RoleSeeder extends Seeder
 {
-    public function run(): void
-    {
-        $roles = [
-            'Manager',
-            'Cashier',
-            'Kitchen Staff',
-        ];
+public function run(): void
+{
+    $roles = [
+         ['role_name' => 'Manager'],
+        ['role_name' => 'Admin'],       
+        ['role_name' => 'Cashier'],
+        ['role_name' => 'Kitchen    '],
+    ];
 
-        foreach ($roles as $roleName) {
-            Role::firstOrCreate([
-                'role_name' => $roleName,
-            ]);
-        }
+    foreach ($roles as $role) {
+        DB::table('roles')->updateOrInsert(
+            ['role_name' => $role['role_name']],
+            $role
+        );
     }
+ }
 }

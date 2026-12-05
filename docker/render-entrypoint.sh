@@ -3,6 +3,21 @@ set -eu
 
 port="${PORT:-10000}"
 
+if [ -z "${APP_KEY:-}" ] && ! { [ -f .env ] && grep -q '^APP_KEY=.' .env; }; then
+    app_key_file="storage/app/docker-app.key"
+
+    if [ -s "$app_key_file" ]; then
+        APP_KEY="$(cat "$app_key_file")"
+    else
+        APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+        printf '%s\n' "$APP_KEY" > "$app_key_file"
+        chmod 600 "$app_key_file"
+        echo "APP_KEY was not set; generated one for this container. Set APP_KEY explicitly when it must remain stable between container replacements." >&2
+    fi
+
+    export APP_KEY
+fi
+
 case "$port" in
     ''|*[!0-9]*)
         echo "PORT must be a number between 1 and 65535." >&2
@@ -20,5 +35,9 @@ sed -i "s/<VirtualHost \*:80>/<VirtualHost *:${port}>/" /etc/apache2/sites-avail
 
 php artisan migrate --force
 php artisan mang-takyu:bootstrap-manager
+
+if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
+    chown -R www-data:www-data database
+fi
 
 exec apache2-foreground

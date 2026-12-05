@@ -17,9 +17,9 @@ class InventoryController extends Controller
 {
     public function index(Request $request)
     {
-        $activeTab = $request->query('tab') === 'recipes'
-            ? 'recipes'
-            : ($request->query('tab') === 'ingredients' ? 'ingredients' : 'stock');
+        $activeTab = in_array($request->query('tab'), ['recipes', 'ingredients', 'import'])
+            ? $request->query('tab')
+            : 'stock';
 
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],

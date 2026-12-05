@@ -154,12 +154,14 @@
                     <div class="text-xs text-white/50 truncate">{{ $authRole ?? 'No Role' }}</div>
                 </div>
             </a>
-            <button type="button"
-                    data-open-logout-modal
-                    class="mt-2 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg
-                           bg-white/5 hover:bg-brand-red text-white/80 hover:text-white text-sm font-medium transition">
-                    Logout
-            </button>
+            <form method="POST" action="{{ route('logout') }}" class="mt-2">
+                @csrf
+                <button type="submit"
+                        class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg
+                               bg-white/5 hover:bg-brand-red text-white/80 hover:text-white text-sm font-medium transition">
+                    Log out
+                </button>
+            </form>
         </div>
     </aside>
 

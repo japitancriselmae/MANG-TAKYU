@@ -9,6 +9,7 @@
 @php
     $isStockTab = $activeTab === 'stock';
     $isIngredientsTab = $activeTab === 'ingredients';
+    $isImportTab = $activeTab === 'import';
 @endphp
 
 <div class="mb-6 border-b border-slate-200">
@@ -46,6 +47,14 @@
                          {{ $isIngredientsTab ? 'bg-red-100 text-[#E31E24]' : 'bg-slate-100 text-slate-500' }}">
                 {{ $ingredients->count() }}
             </span>
+        </a>
+
+        <a href="{{ route('inventories.index', ['tab' => 'import']) }}"
+           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
+                  {{ $isImportTab
+                        ? 'border-[#E31E24] text-[#E31E24]'
+                        : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
+            Import Stock CSV
         </a>
 
 
@@ -271,7 +280,7 @@
     @endif
 </div>
 
-@else
+@elseif ($activeTab === 'recipes')
 
 <div class="flex items-center justify-between mb-6">
     <div>
@@ -353,6 +362,36 @@
             </a>
         </div>
     @endif
+</div>
+
+@else
+
+<div class="mx-auto max-w-3xl space-y-5">
+    <div>
+        <h2 class="text-xl font-bold text-slate-800">Import stock from CSV</h2>
+        <p class="mt-1 text-sm text-slate-600">Upload ingredients and their starting quantities. The file is fully checked first; if any row has an error, none of its stock will be imported.</p>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <p class="text-sm font-semibold text-slate-800">Required columns</p>
+        <code class="mt-2 block overflow-x-auto rounded-lg bg-slate-50 p-3 text-sm text-slate-700">ingredient_name,unit,quantity,minimum_stock,purchase_price,status</code>
+        <p class="mt-2 text-xs text-slate-500">Each row creates an ingredient and an opening stock record. Ingredient names must be new. Quantities, minimums, and prices accept up to two decimal places.</p>
+
+        <a href="{{ asset('samples/fried-chicken-stock-import.csv') }}" download class="mt-4 inline-flex text-sm font-semibold text-[#E31E24] underline">Download the 15-row fried chicken stock sample</a>
+
+        <form action="{{ route('inventories.import') }}" method="POST" enctype="multipart/form-data" class="mt-6 space-y-4">
+            @csrf
+            <div>
+                <label for="stock-csv" class="mb-2 block text-sm font-semibold text-slate-700">Choose CSV file</label>
+                <input id="stock-csv" name="file" type="file" accept=".csv,text/csv" required class="block w-full rounded-xl border border-slate-200 p-3 text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-semibold">
+                <p class="mt-1 text-xs text-slate-500">CSV only, up to 2 MB and 500 stock rows per import.</p>
+                @error('file')
+                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+            <button type="submit" class="rounded-xl bg-[#E31E24] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700">Import stock</button>
+        </form>
+    </div>
 </div>
 
 @endif

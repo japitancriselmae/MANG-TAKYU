@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductIngredient;
+use App\Models\InventoryCategory;
 use App\Services\ActivityLogger;
+use App\Models\Inventory;
+use App\Models\StockMovement;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -23,20 +26,12 @@ class ProductController extends Controller
             'status' => ['nullable', 'in:Active,Inactive'],
             'sort' => ['nullable', 'in:name,price'],
         ]);
+        
         $productsQuery = Product::query()
             ->with('productIngredients.ingredient')
-            ->when(
-                $filters['search'] ?? null,
-                fn ($query, string $search) => $query->where(
-                    'product_name',
-                    'like',
-                    '%'.$search.'%'
-                )
-            )
-            ->when(
-                $filters['status'] ?? null,
-                fn ($query, string $status) => $query->where('status', $status)
-            );
+            ->when($filters['search'] ?? null, fn ($query, string $search) => $query->where('product_name', 'like', '%'.$search.'%'))
+            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status));
+            
         $products = ($filters['sort'] ?? 'name') === 'price'
             ? $productsQuery->orderBy('price')->orderBy('product_name')->paginate(15)->withQueryString()
             : $productsQuery->orderBy('product_name')->paginate(15)->withQueryString();
@@ -46,11 +41,32 @@ class ProductController extends Controller
             ->orderBy('ingredient_id')
             ->get();
 
-        $activeTab = $request->query('tab') === 'recipes' ? 'recipes' : 'products';
+        // ==========================================
+        // DATA PARA SA STOCK, CATEGORIES, UG REPORTS
+        // ==========================================
+        $inventories = Inventory::with('ingredient')->orderBy('quantity')->get();
+
+        $outOfStockInventories = $inventories->filter(fn($inv) => (float) $inv->quantity <= 0)->values();
+        $lowStockInventories = $inventories->filter(fn($inv) => (float) $inv->quantity > 0 && (float) $inv->quantity <= (float) $inv->minimum_stock)->values();
+        $normalStockInventories = $inventories->filter(fn($inv) => (float) $inv->quantity > (float) $inv->minimum_stock)->values();
+
+        $movements = StockMovement::with('ingredient')->latest()->get();
+        
+        // Kunin ang Categories data
+        $categories = InventoryCategory::withCount('inventories')->get(); 
+
+        // I-apil nato ang 'categories' ug 'reports' sa valid tabs
+        $activeTab = in_array($request->query('tab'), ['recipes', 'stock', 'categories', 'reports']) 
+            ? $request->query('tab') 
+            : 'products';
 
         return view(
             'products.index',
-            compact('products', 'productIngredients', 'activeTab', 'filters')
+            compact(
+                'products', 'productIngredients', 'activeTab', 'filters',
+                'outOfStockInventories', 'lowStockInventories', 'normalStockInventories',
+                'movements', 'categories', 'inventories'
+            )
         );
     }
 
@@ -270,9 +286,6 @@ class ProductController extends Controller
         return $imagePath;
     }
 
-    /**
-     * @return array{ product_name: string, price: string, status: string, image_attached: bool }
-     */
     private function auditValues(Product $product): array
     {
         return [

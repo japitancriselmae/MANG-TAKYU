@@ -74,13 +74,9 @@
     }
     if ($team) $navGroups[] = ['label' => 'Team', 'items' => $team];
 
-    $inv = [];
+        $inv = [];
     if ($isManagerLike) {
-        $inv[] = ['route' => 'products.index',            'label' => 'Products',        'icon' => 'box'];
-        $inv[] = ['route' => 'inventories.index',         'label' => 'Inventory',       'icon' => 'archive'];
-        $inv[] = ['route' => 'inventory-categories.index','label' => 'Categories',      'icon' => 'box'];
-        $inv[] = ['route' => 'stock-notifications.index', 'label' => 'Stock & Alerts',  'icon' => 'bell'];
-        $inv[] = ['route' => 'reports.inventory',          'label' => 'Inventory Reports','icon' => 'receipt'];
+        $inv[] = ['route' => 'products.index', 'label' => 'Products', 'icon' => 'box'];
     }
     if ($inv) $navGroups[] = ['label' => 'Inventory', 'items' => $inv];
 
@@ -114,7 +110,7 @@
             </div>
         </div>
 
-        {{-- GIBUTANGAN NAKOG ID="sidebar-nav" ARON MA-SAVE ANG SCROLL POSITION --}}
+        {{-- ID="sidebar-nav" PARA MA-SAVE ANG SCROLL POSITION --}}
         <nav id="sidebar-nav" class="flex-1 overflow-y-auto py-4 px-3 space-y-6">
             @foreach ($navGroups as $group)
                 <div>
@@ -190,6 +186,86 @@
                 @endif
             </div>
 
+            {{-- DATE & TIME (Gibalik nako) --}}
+            @if (!request()->routeIs('dashboard'))
+                <div class="hidden md:block">
+                    @include('partials.datetime')
+                </div>
+            @endif
+
+            {{-- NOTIFICATION BELL (Gibalik nako) --}}
+            @if ($isManagerLike || $authRole === 'Cashier')
+                <div class="relative">
+                    @if ($authRole === 'Cashier')
+                        <div id="kitchenBatchNotifications"
+                             data-poll-url="{{ route('kitchen-batch-notifications.index') }}"
+                             data-read-url-template="{{ route('kitchen-batch-notifications.read', ['notification' => '__NOTIFICATION_ID__']) }}"
+                             data-orders-url="{{ route('orders.index', ['filter' => 'fresh-chicken']) }}">
+                            <button id="notificationButton" type="button" class="relative p-2 rounded-lg hover:bg-slate-100 text-slate-600">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+                                </svg>
+                                <span id="kitchenBatchNotificationBadge" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-red text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white {{ $kitchenBatchNotificationCount === 0 ? 'hidden' : '' }}">
+                                    {{ $kitchenBatchNotificationCount }}
+                                </span>
+                            </button>
+                        </div>
+                    @else
+                        <button id="notificationButton" type="button" class="relative p-2 rounded-lg hover:bg-slate-100 text-slate-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+                            </svg>
+                            @if ($stockNotificationCount > 0)
+                                <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-red text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
+                                    {{ $stockNotificationCount }}
+                                </span>
+                            @endif
+                        </button>
+
+                        <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:w-96">
+                            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                                <h3 class="font-semibold text-slate-800 text-sm">Stock Notifications</h3>
+                                <span class="text-xs px-2 py-0.5 rounded-full bg-red-100 text-brand-red font-bold">
+                                    {{ $stockNotificationCount }}
+                                </span>
+                            </div>
+                            <div class="max-h-96 overflow-y-auto">
+                                @if ($stockNotificationCount === 0)
+                                    <div class="p-8 text-center text-slate-500 text-sm">
+                                        <div class="text-3xl mb-2">✓</div>
+                                        All inventory levels are normal.
+                                    </div>
+                                @else
+                                    @foreach ($outOfStock as $inv)
+                                        <a href="{{ route('products.index', ['tab' => 'stock']) }}" class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 border-b border-slate-100">
+                                            <div class="w-8 h-8 rounded-full bg-red-100 text-brand-red flex items-center justify-center font-bold text-sm shrink-0">!</div>
+                                            <div class="min-w-0">
+                                                <div class="text-sm font-semibold text-slate-800 truncate">{{ $inv->ingredient?->ingredient_name ?? 'Unknown' }}</div>
+                                                <div class="text-xs text-slate-500">Out of stock</div>
+                                            </div>
+                                        </a>
+                                    @endforeach
+                                    @foreach ($lowStock as $inv)
+                                        <a href="{{ route('products.index', ['tab' => 'stock']) }}" class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 border-b border-slate-100">
+                                            <div class="w-8 h-8 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center font-bold text-sm shrink-0">!</div>
+                                            <div class="min-w-0">
+                                                <div class="text-sm font-semibold text-slate-800 truncate">{{ $inv->ingredient?->ingredient_name ?? 'Unknown' }}</div>
+                                                <div class="text-xs text-slate-500">Low stock</div>
+                                            </div>
+                                        </a>
+                                    @endforeach
+                                @endif
+                            </div>
+                            @if ($stockNotificationCount > 0)
+                                <a href="{{ route('products.index', ['tab' => 'stock']) }}" class="block text-center px-4 py-3 text-sm font-semibold text-brand-red hover:bg-slate-50 border-t border-slate-100">
+                                    View all alerts →
+                                </a>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            @endif
+
             <div class="hidden sm:flex items-center gap-3 pl-3 border-l border-slate-200">
                 <div class="text-right leading-tight">
                     <div class="text-sm font-semibold text-slate-800">{{ $authUser->name }}</div>
@@ -224,18 +300,26 @@
         overlay.classList.add('hidden');
     });
 
-    // --- 2. ANG FIX PARA DILI MOBALIK SA TAAS ANG SIDEBAR ---
+    // --- 2. NOTIFICATION DROPDOWN LOGIC ---
+    const notifBtn  = document.getElementById('notificationButton');
+    const notifDrop = document.getElementById('notificationDropdown');
+
+    notifBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        notifDrop?.classList.toggle('hidden');
+    });
+    notifDrop?.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => notifDrop?.classList.add('hidden'));
+
+    // --- 3. ANG FIX PARA DILI MOBALIK SA TAAS ANG SIDEBAR ---
     document.addEventListener('DOMContentLoaded', () => {
         const sidebarNav = document.getElementById('sidebar-nav');
         
         if (sidebarNav) {
-            // I-restore ang previous scroll position kung naa
             const savedScrollPos = sessionStorage.getItem('sidebarScrollPos');
             if (savedScrollPos) {
                 sidebarNav.scrollTop = parseInt(savedScrollPos, 10);
             }
-
-            // I-save ang scroll position kada mag-scroll ang user
             sidebarNav.addEventListener('scroll', () => {
                 sessionStorage.setItem('sidebarScrollPos', sidebarNav.scrollTop);
             });

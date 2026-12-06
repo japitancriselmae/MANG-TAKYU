@@ -374,10 +374,8 @@
 
     <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <p class="text-sm font-semibold text-slate-800">Required columns</p>
-        <code class="mt-2 block overflow-x-auto rounded-lg bg-slate-50 p-3 text-sm text-slate-700">ingredient_name,unit,quantity,minimum_stock,purchase_price,status</code>
-        <p class="mt-2 text-xs text-slate-500">Each row creates an ingredient and an opening stock record. Ingredient names must be new. Quantities, minimums, and prices accept up to two decimal places.</p>
-
-        <a href="{{ asset('samples/fried-chicken-stock-import.csv') }}" download class="mt-4 inline-flex text-sm font-semibold text-[#E31E24] underline">Download the 15-row fried chicken stock sample</a>
+        <code class="mt-2 block overflow-x-auto rounded-lg bg-slate-50 p-3 text-sm text-slate-700">ingredient_name,category_name,unit,quantity,minimum_stock,purchase_price,status</code>
+        <p class="mt-2 text-xs text-slate-500">Keep the headers in this order. Each row creates an ingredient and opening stock; categories are created when needed. Ingredient names must be new, status must be Active or Inactive, and quantities and prices must be zero or higher with up to two decimal places. One invalid row prevents the whole file from importing.</p>
 
         <form action="{{ route('inventories.import') }}" method="POST" enctype="multipart/form-data" class="mt-6 space-y-4">
             @csrf
@@ -385,9 +383,16 @@
                 <label for="stock-csv" class="mb-2 block text-sm font-semibold text-slate-700">Choose CSV file</label>
                 <input id="stock-csv" name="file" type="file" accept=".csv,text/csv" required class="block w-full rounded-xl border border-slate-200 p-3 text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:text-sm file:font-semibold">
                 <p class="mt-1 text-xs text-slate-500">CSV only, up to 2 MB and 500 stock rows per import.</p>
-                @error('file')
-                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
-                @enderror
+                @if ($errors->has('file'))
+                    <div role="alert" class="mt-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                        <p class="font-semibold">Nothing was imported. Fix these CSV issues and try again:</p>
+                        <ul class="mt-2 list-inside list-disc space-y-1 break-words">
+                            @foreach ($errors->get('file') as $message)
+                                <li>{{ $message }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
             </div>
             <button type="submit" class="rounded-xl bg-[#E31E24] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700">Import stock</button>
         </form>

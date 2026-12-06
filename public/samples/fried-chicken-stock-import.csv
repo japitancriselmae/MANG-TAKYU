@@ -1,16 +1,16 @@
-ingredient_name,unit,quantity,minimum_stock,purchase_price,status
-Chicken pieces,kg,25.00,5.00,220.00,Active
-All-purpose flour,kg,12.00,2.00,68.00,Active
-Cornstarch,kg,5.00,1.00,72.00,Active
-Eggs,piece,120.00,24.00,9.00,Active
-Breadcrumbs,kg,8.00,1.50,110.00,Active
-Buttermilk,L,10.00,2.00,95.00,Active
-Cooking oil,L,30.00,8.00,105.00,Active
-Salt,kg,3.00,0.50,35.00,Active
-Ground black pepper,kg,1.50,0.25,320.00,Active
-Garlic powder,kg,1.50,0.25,280.00,Active
-Paprika,kg,1.00,0.20,360.00,Active
-Onion powder,kg,1.00,0.20,250.00,Active
-Chili powder,kg,0.80,0.15,300.00,Active
-Water,L,40.00,10.00,1.00,Active
-Cola soda,L,24.00,6.00,48.00,Active
+ingredient_name,category_name,unit,quantity,minimum_stock,purchase_price,status
+Chicken pieces,Poultry & Meat,kg,25.00,5.00,220.00,Active
+All-purpose flour,Coating & Breading,kg,12.00,2.00,68.00,Active
+Cornstarch,Coating & Breading,kg,5.00,1.00,72.00,Active
+Eggs,Eggs & Dairy,piece,120.00,24.00,9.00,Active
+Breadcrumbs,Coating & Breading,kg,8.00,1.50,110.00,Active
+Buttermilk,Eggs & Dairy,L,10.00,2.00,95.00,Active
+Cooking oil,Cooking Oils,L,30.00,8.00,105.00,Active
+Salt,Seasonings & Spices,kg,3.00,0.50,35.00,Active
+Ground black pepper,Seasonings & Spices,kg,1.50,0.25,320.00,Active
+Garlic powder,Seasonings & Spices,kg,1.50,0.25,280.00,Active
+Paprika,Seasonings & Spices,kg,1.00,0.20,360.00,Active
+Onion powder,Seasonings & Spices,kg,1.00,0.20,250.00,Active
+Chili powder,Seasonings & Spices,kg,0.80,0.15,300.00,Active
+Water,Water & Beverages,L,40.00,10.00,1.00,Active
+Cola soda,Water & Beverages,L,24.00,6.00,48.00,Active

@@ -20,6 +20,7 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\ShiftTemplateController;
+use App\Http\Controllers\StockImportController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\StockNotificationController;
 use App\Http\Controllers\TransactionReportController;
@@ -178,6 +179,11 @@ Route::middleware('auth')->group(function () {
             'inventories',
             InventoryController::class
         );
+
+        Route::post(
+            'inventories/import',
+            [StockImportController::class, 'store']
+        )->name('inventories.import');
 
         Route::resource(
             'stock-movements',

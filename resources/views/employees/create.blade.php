@@ -9,7 +9,8 @@
 <div class="max-w-2xl mx-auto">
     <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 sm:p-8">
 
-        <form method="POST" action="{{ route('employees.store') }}" class="space-y-5">
+        <!-- GIDUGANG: autocomplete="off" sa form -->
+        <form method="POST" action="{{ route('employees.store') }}" class="space-y-5" autocomplete="off">
             @csrf
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -34,7 +35,7 @@
                 <select name="role_id" id="role_id" required
                         class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white
                                focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
-                    <option value="">Select Role</option>
+                    <option value="" disabled selected>Select Role</option>
                     @foreach ($roles as $role)
                         <option value="{{ $role->role_id }}" {{ old('role_id') == $role->role_id ? 'selected' : '' }}>
                             {{ $role->role_name }}
@@ -57,8 +58,9 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label for="email" class="block text-sm font-semibold text-slate-700 mb-2">Email Address</label>
+                    <!-- GIDUGANG: autocomplete="off" -->
                     <input type="email" name="email" id="email" value="{{ old('email') }}"
-                           required
+                           required autocomplete="off"
                            class="w-full px-4 py-3 border border-slate-200 rounded-xl
                                   focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
                     @error('email')
@@ -67,8 +69,9 @@
                 </div>
                 <div>
                     <label for="password" class="block text-sm font-semibold text-slate-700 mb-2">Password</label>
+                    <!-- GIDUGANG: autocomplete="new-password" -->
                     <input type="password" name="password" id="password"
-                           required minlength="8"
+                           required minlength="8" autocomplete="new-password"
                            class="w-full px-4 py-3 border border-slate-200 rounded-xl
                                   focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
                     @error('password')

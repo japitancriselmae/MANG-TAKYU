@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ingredient;
 use App\Models\Inventory;
+use App\Models\InventoryCategory;
 use App\Models\StockMovement;
 use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +18,7 @@ class StockImportController extends Controller
 {
     private const CSV_HEADERS = [
         'ingredient_name',
+        'category_name',
         'unit',
         'quantity',
         'minimum_stock',
@@ -50,6 +52,7 @@ class StockImportController extends Controller
         $rowNumbers = [];
         $rowErrors = [];
         $seenNames = [];
+        $categoryNames = [];
         $rowNumber = 1;
         $dataRowCount = 0;
 
@@ -70,7 +73,7 @@ class StockImportController extends Controller
             }
 
             if (count($values) !== count(self::CSV_HEADERS)) {
-                $rowErrors[] = "Row {$rowNumber} must contain exactly six columns.";
+                $rowErrors[] = "Row {$rowNumber} must contain exactly seven columns.";
 
                 continue;
             }
@@ -82,6 +85,7 @@ class StockImportController extends Controller
 
             $validator = Validator::make($row, [
                 'ingredient_name' => ['required', 'string', 'max:255'],
+                'category_name' => ['required', 'string', 'max:100'],
                 'unit' => ['required', 'string', 'max:50'],
                 'quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
                 'minimum_stock' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
@@ -106,6 +110,11 @@ class StockImportController extends Controller
             }
 
             $seenNames[$nameKey] = $rowNumber;
+
+            $categoryKey = mb_strtolower($row['category_name']);
+            $categoryNames[$categoryKey] ??= $row['category_name'];
+            $row['category_name'] = $categoryNames[$categoryKey];
+
             $rows[] = $row;
             $rowNumbers[] = $rowNumber;
         }
@@ -124,15 +133,55 @@ class StockImportController extends Controller
             }
         }
 
+        $existingCategories = InventoryCategory::query()
+            ->get(['id', 'name'])
+            ->mapWithKeys(static fn (InventoryCategory $category): array => [
+                mb_strtolower(trim($category->name)) => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                ],
+            ]);
+
+        foreach ($rows as &$row) {
+            $categoryKey = mb_strtolower($row['category_name']);
+
+            if ($existingCategories->has($categoryKey)) {
+                $row['category_name'] = $existingCategories->get($categoryKey)['name'];
+            }
+        }
+        unset($row);
+
         if ($rowErrors !== []) {
+            $visibleErrors = array_slice($rowErrors, 0, 10);
+
+            if (count($rowErrors) > 10) {
+                $visibleErrors[] = (count($rowErrors) - 10).' additional error(s) were omitted.';
+            }
+
             throw ValidationException::withMessages([
-                'file' => implode(' ', array_slice($rowErrors, 0, 10)),
+                'file' => $visibleErrors,
             ]);
         }
 
         DB::transaction(function () use ($rows, $activityLogger): void {
+            $categoryIds = InventoryCategory::query()
+                ->get(['id', 'name'])
+                ->mapWithKeys(static fn (InventoryCategory $category): array => [
+                    mb_strtolower(trim($category->name)) => $category->id,
+                ]);
+
             foreach ($rows as $row) {
+                $categoryKey = mb_strtolower($row['category_name']);
+
+                if (! $categoryIds->has($categoryKey)) {
+                    $category = InventoryCategory::create([
+                        'name' => $row['category_name'],
+                    ]);
+                    $categoryIds->put($categoryKey, $category->id);
+                }
+
                 $ingredient = Ingredient::create([
+                    'inventory_category_id' => $categoryIds->get($categoryKey),
                     'ingredient_name' => $row['ingredient_name'],
                     'unit' => $row['unit'],
                     'minimum_stock' => $row['minimum_stock'],
@@ -148,7 +197,7 @@ class StockImportController extends Controller
                     newValues: [
                         'ingredient_name' => $ingredient->ingredient_name,
                         'sku' => null,
-                        'category_id' => null,
+                        'category_id' => $ingredient->inventory_category_id,
                         'unit' => $ingredient->unit,
                         'minimum_stock' => (string) $ingredient->minimum_stock,
                         'purchase_price' => (string) $ingredient->purchase_price,

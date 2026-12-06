@@ -37,6 +37,11 @@
             @endif
         </a>
 
+        <a href="{{ route('inventories.index', ['tab' => 'import']) }}"
+           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 transition hover:text-slate-700 hover:border-slate-300">
+            Import Stock CSV
+        </a>
+
         <a href="{{ route('products.index', ['tab' => 'categories']) }}"
            class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
                   {{ $activeTab === 'categories' ? 'border-[#E31E24] text-[#E31E24]' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">

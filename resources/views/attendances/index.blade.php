@@ -7,8 +7,68 @@
 @section('content')
 
 {{-- ============================================================
+     FLASH MESSAGES
+============================================================ --}}
+@if (session('success'))
+    <div class="mb-5 rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700 flex items-center gap-2">
+        <svg class="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        {{ session('success') }}
+    </div>
+@endif
+@if (session('info'))
+    <div class="mb-5 rounded-xl bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-700">
+        {{ session('info') }}
+    </div>
+@endif
+@if ($errors->has('attendance') || $errors->has('proof_image'))
+    <div class="mb-5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+        {{ $errors->first('attendance') }}
+        {{ $errors->first('proof_image') }}
+    </div>
+@endif
+
+@php
+    $myEmployeeId = auth()->user()->employee_id;
+    $todayRecord = $myEmployeeId 
+        ? \App\Models\Attendance::where('employee_id', $myEmployeeId)
+            ->whereDate('date', \Carbon\Carbon::today())
+            ->first() 
+        : null;
+@endphp
+
+{{-- ============================================================
+     CLOCK IN / CLOCK OUT BUTTONS
+============================================================ --}}
+@if (!$isManagerLike && $myEmployeeId)
+    <div class="mb-6 flex justify-end">
+        @if (!$todayRecord)
+            <form action="{{ route('attendances.store') }}" method="POST">
+                @csrf
+                <button type="submit" class="px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg shadow-green-500/30 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path></svg>
+                    Clock In
+                </button>
+            </form>
+        @elseif ($todayRecord && !$todayRecord->time_out)
+            <form action="{{ route('attendances.clock-out', $todayRecord) }}" method="POST">
+                @csrf
+                <button type="submit" class="px-6 py-3 bg-[#E31E24] hover:bg-red-700 text-white font-bold rounded-xl shadow-lg shadow-red-500/30 transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                    Clock Out
+                </button>
+            </form>
+        @else
+            <div class="px-5 py-3 bg-slate-100 border border-slate-200 text-slate-500 rounded-xl font-semibold flex items-center gap-2 text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                Shift Completed for Today
+            </div>
+        @endif
+    </div>
+@endif
+
+{{-- ============================================================
      DATE FILTER
-=========================================================== --}}
+============================================================ --}}
 <div class="mb-6">
     <form action="{{ route('attendances.index') }}" method="GET"
           class="flex flex-wrap items-end gap-2">
@@ -53,7 +113,7 @@
 {{-- ============================================================
      ATTENDANCE LOG
 ============================================================ --}}
-<div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+<div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden relative">
     <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
         <h3 class="font-bold text-slate-800">
             {{ $isManagerLike ? 'Attendance Log' : 'My Attendance Log' }}
@@ -73,7 +133,7 @@
                         <th class="px-6 py-3 font-semibold">Time In</th>
                         <th class="px-6 py-3 font-semibold">Time Out</th>
                         <th class="px-6 py-3 font-semibold">Status</th>
-                        <th class="px-6 py-3 font-semibold">Proof Photo</th>
+                        <th class="px-6 py-3 font-semibold text-center">Proof Photo</th>
                         <th class="px-6 py-3 font-semibold text-right">Late / UT</th>
                     </tr>
                 </thead>
@@ -112,32 +172,77 @@
                                     {{ $record->status }}
                                 </span>
                             </td>
-                            <td class="px-6 py-4">
+                            
+                            {{-- PROOF PHOTO CELL --}}
+                            <td class="px-6 py-4 text-center">
                                 @if ($record->proof_image)
-                                    <button type="button"
-                                            onclick="openImageViewer('{{ asset('storage/' . $record->proof_image) }}')"
-                                            class="inline-block group cursor-pointer">
-                                        <div class="w-14 h-14 rounded-lg overflow-hidden border-2 border-slate-200 group-hover:border-[#E31E24] transition">
-                                            <img src="{{ asset('storage/' . $record->proof_image) }}"
-                                                 alt="Proof"
-                                                 class="w-full h-full object-cover">
+                                    <div class="flex flex-col items-center gap-1.5">
+                                        <div onclick="openImageViewer('{{ asset('storage/' . $record->proof_image) }}')" 
+                                             class="cursor-pointer group relative">
+                                            <div class="w-14 h-14 rounded-lg overflow-hidden border-2 border-slate-200 group-hover:border-[#E31E24] transition bg-slate-100 flex items-center justify-center">
+                                                <img src="{{ asset('storage/' . $record->proof_image) }}"
+                                                     alt="Proof"
+                                                     class="w-full h-full object-cover">
+                                            </div>
+                                            <div class="text-[10px] text-slate-500 text-center mt-1 group-hover:text-[#E31E24] font-semibold">
+                                                View
+                                            </div>
                                         </div>
-                                        <div class="text-[10px] text-slate-500 text-center mt-1 group-hover:text-[#E31E24]">
-                                            Click to view
-                                        </div>
-                                    </button>
+
+                                        @if (!$isManagerLike && $record->employee_id === auth()->user()->employee_id)
+                                            <form action="{{ route('attendances.upload-proof', $record) }}" method="POST" enctype="multipart/form-data">
+                                                @csrf
+                                                <label class="cursor-pointer text-[10px] text-blue-600 hover:text-blue-800 font-bold underline">
+                                                    Change Photo
+                                                    <input type="file" name="proof_image" class="hidden" accept="image/*" required onchange="this.form.submit()">
+                                                </label>
+                                            </form>
+                                        @endif
+                                    </div>
                                 @else
-                                    <span class="inline-block px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold">
-                                        No photo
-                                    </span>
+                                    @if (!$isManagerLike && $record->employee_id === auth()->user()->employee_id)
+                                        <form action="{{ route('attendances.upload-proof', $record) }}" method="POST" enctype="multipart/form-data" class="inline-block">
+                                            @csrf
+                                            <label class="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition text-xs font-semibold">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                                                Upload Photo
+                                                <input type="file" name="proof_image" class="hidden" accept="image/*" required onchange="this.form.submit()">
+                                            </label>
+                                        </form>
+                                    @else
+                                        <span class="inline-block px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold">
+                                            No photo
+                                        </span>
+                                    @endif
                                 @endif
                             </td>
+
+                            {{-- ============================================================
+                                 BAG-ONG LATE / UT DISPLAY
+                            ============================================================ --}}
                             <td class="px-6 py-4 text-right">
-                                <div class="text-xs text-slate-500">
-                                    Late: <span class="font-semibold text-slate-700">{{ $record->late_minutes }}m</span>
-                                </div>
-                                <div class="text-xs text-slate-500">
-                                    UT: <span class="font-semibold text-slate-700">{{ $record->undertime_minutes }}m</span>
+                                @php
+                                    // I-convert ang minutes ngadto sa Hours ug Minutes
+                                    $lateH = floor($record->late_minutes / 60);
+                                    $lateM = $record->late_minutes % 60;
+                                    $utH = floor($record->undertime_minutes / 60);
+                                    $utM = $record->undertime_minutes % 60;
+                                    
+                                    // Format: "15h 31m" kung naay hours, "0m" kung wala
+                                    $lateString = $lateH > 0 ? "{$lateH}h {$lateM}m" : "{$lateM}m";
+                                    $utString = $utH > 0 ? "{$utH}h {$utM}m" : "{$utM}m";
+                                @endphp
+                                
+                                <div class="flex flex-col items-end gap-1">
+                                    {{-- Late Badge --}}
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200" title="{{ $record->late_minutes }} total minutes late">
+                                        Late: {{ $lateString }}
+                                    </span>
+                                    
+                                    {{-- Undertime Badge --}}
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200" title="{{ $record->undertime_minutes }} total minutes undertime">
+                                        UT: {{ $utString }}
+                                    </span>
                                 </div>
                             </td>
                         </tr>
@@ -154,68 +259,52 @@
     @endif
 </div>
 
-
 {{-- ============================================================
-     IMAGE VIEWER MODAL (same-tab lightbox)
+     IMAGE VIEWER MODAL
 ============================================================ --}}
-<div id="imageViewer"
-     class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4"
+<div id="imageViewer" 
+     style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 99999; background: rgba(0,0,0,0.85); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 1rem;"
      onclick="closeImageViewer(event)">
-
-    <div class="relative max-w-3xl w-full" onclick="event.stopPropagation()">
-
-        {{-- Close button --}}
-        <button type="button"
-                onclick="closeImageViewer(event)"
-                class="absolute -top-12 right-0 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20
-                       text-white text-xl font-bold flex items-center justify-center transition">
+     
+    <div style="position: relative; max-width: 900px; width: 100%;" onclick="event.stopPropagation()">
+        <button type="button" onclick="closeImageViewer(event)"
+                style="position: absolute; top: -40px; right: 0; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.2); color: white; font-size: 18px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;">
             ✕
         </button>
-
-        {{-- Image --}}
-        <div class="bg-white rounded-2xl overflow-hidden shadow-2xl">
-            <img id="viewerImage"
-                 src=""
-                 alt="Preview"
-                 class="w-full max-h-[75vh] object-contain bg-slate-900">
+        <div style="background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);">
+            <img id="viewerImage" src="" alt="Preview" style="width: 100%; max-height: 80vh; object-fit: contain; background: #0f172a;">
         </div>
-
-        {{-- Caption --}}
-        <div class="mt-3 text-center text-xs text-white/70">
+        <div style="margin-top: 12px; text-align: center; color: rgba(255,255,255,0.7); font-size: 12px;">
             Click outside or press ESC to close
         </div>
     </div>
 </div>
 
-@push('scripts')
 <script>
     function openImageViewer(src) {
         const viewer = document.getElementById('imageViewer');
         const img    = document.getElementById('viewerImage');
-
         img.src = src;
-        viewer.classList.remove('hidden');
-        viewer.classList.add('flex');
+        viewer.style.display = 'flex';
         document.body.style.overflow = 'hidden';
     }
 
     function closeImageViewer(event) {
         if (event && event.target !== event.currentTarget) return;
-
         const viewer = document.getElementById('imageViewer');
-        viewer.classList.add('hidden');
-        viewer.classList.remove('flex');
+        viewer.style.display = 'none';
         document.body.style.overflow = '';
         document.getElementById('viewerImage').src = '';
     }
 
-    // Close on ESC key
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
-            closeImageViewer({ target: document.getElementById('imageViewer'), currentTarget: document.getElementById('imageViewer') });
+            const viewer = document.getElementById('imageViewer');
+            if (viewer && viewer.style.display === 'flex') {
+                closeImageViewer({ target: viewer, currentTarget: viewer });
+            }
         }
     });
 </script>
-@endpush
 
 @endsection

@@ -35,7 +35,6 @@
                 <select name="role_id" id="role_id" required
                         class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white
                                focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
-                    <option value="" disabled selected>Select Role</option>
                     @foreach ($roles as $role)
                         <option value="{{ $role->role_id }}" {{ old('role_id') == $role->role_id ? 'selected' : '' }}>
                             {{ $role->role_name }}

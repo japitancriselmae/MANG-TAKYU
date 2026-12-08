@@ -9,13 +9,16 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use BJTheCod3r\Docket\Concerns\FilesReports; 
+use BJTheCod3r\Docket\Concerns\ReceivesReports;
+use BJTheCod3r\Docket\Concerns\IsReportable;
 
 #[Fillable(['name', 'email', 'password', 'employee_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, FilesReports, ReceivesReports, IsReportable;
 
     /**
      * Get the employee linked to this user.

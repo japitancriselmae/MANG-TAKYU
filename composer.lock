@@ -4,8 +4,87 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ae100bf508496a2a7c9476311119810c",
+    "content-hash": "de1a9f40887c5094a8371bd464c0f5da",
     "packages": [
+        {
+            "name": "bjthecod3r/laravel-docket",
+            "version": "0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/BJTheCod3r/laravel-docket.git",
+                "reference": "fe6e1d55593ae484fdd57aa694b34daed51a9a7f"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/BJTheCod3r/laravel-docket/zipball/fe6e1d55593ae484fdd57aa694b34daed51a9a7f",
+                "reference": "fe6e1d55593ae484fdd57aa694b34daed51a9a7f",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/console": "^12.0 || ^13.0",
+                "illuminate/contracts": "^12.0 || ^13.0",
+                "illuminate/database": "^12.0 || ^13.0",
+                "illuminate/events": "^12.0 || ^13.0",
+                "illuminate/filesystem": "^12.0 || ^13.0",
+                "illuminate/http": "^12.0 || ^13.0",
+                "illuminate/notifications": "^12.0 || ^13.0",
+                "illuminate/support": "^12.0 || ^13.0",
+                "illuminate/validation": "^12.0 || ^13.0",
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "larastan/larastan": "^3.12",
+                "orchestra/testbench": "^10.0 || ^11.0",
+                "pestphp/pest": "^3.0 || ^4.0",
+                "pestphp/pest-plugin-laravel": "^3.0 || ^4.1",
+                "phpunit/phpunit": "^11.0 || ^12.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "aliases": {
+                        "Docket": "BJTheCod3r\\Docket\\Facades\\Docket"
+                    },
+                    "providers": [
+                        "BJTheCod3r\\Docket\\DocketServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "BJTheCod3r\\Docket\\": "src/",
+                    "BJTheCod3r\\Docket\\Database\\Factories\\": "database/factories/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Bolaji Ajani",
+                    "email": "bolaji@bolaji.dev"
+                }
+            ],
+            "description": "Reporting and change management for Laravel: threaded reports with statuses, ownership, attachments, notifications and reviewable change proposals for any Eloquent model.",
+            "keywords": [
+                "approvals",
+                "change-management",
+                "eloquent",
+                "issues",
+                "laravel",
+                "notifications",
+                "reports",
+                "state-machine",
+                "tickets",
+                "workflow"
+            ],
+            "support": {
+                "issues": "https://github.com/BJTheCod3r/laravel-docket/issues",
+                "source": "https://github.com/BJTheCod3r/laravel-docket/tree/0.1.0"
+            },
+            "time": "2026-10-24T19:29:22+00:00"
+        },
         {
             "name": "brick/math",
             "version": "1.0.0",

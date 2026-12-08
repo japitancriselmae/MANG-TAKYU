@@ -16,6 +16,7 @@ use App\Http\Controllers\OrderItemController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductIngredientController;
+use App\Http\Controllers\ReportController; 
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\ScheduleController;
@@ -54,6 +55,12 @@ Route::post(
 // =====================================================
 
 Route::middleware('auth')->group(function () {
+
+    // --- REPORT ROUTES (Gikuha nako diri para organized) ---
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/create', [ReportController::class, 'create'])->name('reports.create');
+    Route::post('/reports', [ReportController::class, 'store'])->name('reports.store');
+    // --------------------------------------------------------
 
     Route::get(
         '/account-settings',
@@ -105,10 +112,7 @@ Route::middleware('auth')->group(function () {
     // =================================================
 
     Route::middleware('role:Admin,Manager')->group(function () {
-        // =================================================
-        // DAILY TRANSACTION REPORT
-        // =================================================
-
+        // ... (ang uban nimong existing routes dinhi kay okay ra)
         Route::get(
             '/reports/transactions',
             TransactionReportController::class
@@ -193,10 +197,6 @@ Route::middleware('auth')->group(function () {
         Route::resource('users',
             UserController::class
         );
-
-        // =================================================
-        // STOCK NOTIFICATIONS
-        // =================================================
 
         Route::get(
             '/stock-notifications',

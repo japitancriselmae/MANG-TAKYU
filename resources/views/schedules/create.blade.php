@@ -28,7 +28,6 @@
                 <select name="employee_id" id="employee_id" required
                         class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white
                                focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
-                    <option value="">Select Employee</option>
                     @foreach ($employees as $employee)
                         <option value="{{ $employee->employee_id }}"
                             {{ old('employee_id') == $employee->employee_id ? 'selected' : '' }}>
@@ -58,21 +57,32 @@
             </div>
             <p class="-mt-3 text-xs text-slate-500">Both dates are included. The same shift will be scheduled each day, up to 31 days.</p>
 
+            {{-- SHIFT TYPE DROPDOWN --}}
+            <div>
+                <label for="shift_type" class="block text-sm font-semibold text-slate-700 mb-2">Shift Type</label>
+                <select id="shift_type" required
+                        class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white
+                               focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                    <option value="morning" {{ old('start_time') == '05:00' ? 'selected' : '' }}>Morning Shift (5:00 AM - 5:00 PM)</option>
+                    <option value="evening" {{ old('start_time') == '17:00' ? 'selected' : '' }}>Evening Shift (5:00 PM - 5:00 AM)</option>
+                </select>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label for="start_time" class="block text-sm font-semibold text-slate-700 mb-2">Start Time</label>
-                    <input type="time" name="start_time" id="start_time" required
-                           value="{{ old('start_time', '08:00') }}"
-                           class="w-full px-4 py-3 border border-slate-200 rounded-xl
-                                  focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                    <input type="time" name="start_time" id="start_time" required readonly
+                           value="{{ old('start_time', '05:00') }}"
+                           class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-slate-50 text-slate-600
+                                  focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition cursor-not-allowed">
                     @error('start_time')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="end_time" class="block text-sm font-semibold text-slate-700 mb-2">End Time</label>
-                    <input type="time" name="end_time" id="end_time" required
+                    <input type="time" name="end_time" id="end_time" required readonly
                            value="{{ old('end_time', '17:00') }}"
-                           class="w-full px-4 py-3 border border-slate-200 rounded-xl
-                                  focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                           class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-slate-50 text-slate-600
+                                  focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition cursor-not-allowed">
                     @error('end_time')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
             </div>
@@ -103,5 +113,33 @@
 
     </div>
 </div>
+
+{{-- SCRIPT PARA AUTOMATIC MO-USAB ANG ORAS --}}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const shiftType = document.getElementById('shift_type');
+        const startTime = document.getElementById('start_time');
+        const endTime = document.getElementById('end_time');
+
+        // Function para mo-update sa oras
+        function updateTimes() {
+            if (shiftType.value === 'morning') {
+                startTime.value = '05:00';
+                endTime.value = '17:00';
+            } else if (shiftType.value === 'evening') {
+                startTime.value = '17:00';
+                endTime.value = '05:00';
+            }
+        }
+
+        // Mag-listen sa usab sa dropdown
+        shiftType.addEventListener('change', updateTimes);
+
+        // I-run sad daan inig-load sa page (para mo-match sa old values kung naay error)
+        if(shiftType.value) {
+            updateTimes();
+        }
+    });
+</script>
 
 @endsection

@@ -12,13 +12,15 @@
         <form method="POST" action="{{ route('shift-templates.store') }}" class="space-y-5">
             @csrf
 
+            {{-- SHIFT NAME DROPDOWN --}}
             <div>
-                <label for="name" class="block text-sm font-semibold text-slate-700 mb-2">Shift Name</label>
-                <input type="text" name="name" id="name" required maxlength="255"
-                       value="{{ old('name') }}"
-                       placeholder="e.g. Morning Shift"
-                       class="w-full px-4 py-3 border border-slate-200 rounded-xl
-                              focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                <label for="name" class="block text-sm font-semibold text-slate-700 mb-2">Select Shift</label>
+                <select name="name" id="name" required
+                        class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white
+                               focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                    <option value="Morning Shift" {{ old('name') == 'Morning Shift' ? 'selected' : '' }}>Morning Shift (5AM - 5PM)</option>
+                    <option value="Evening Shift" {{ old('name') == 'Evening Shift' ? 'selected' : '' }}>Evening Shift (5PM - 5AM)</option>
+                </select>
                 @error('name')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                 @enderror
@@ -28,7 +30,7 @@
                 <div>
                     <label for="start_time" class="block text-sm font-semibold text-slate-700 mb-2">Start Time</label>
                     <input type="time" name="start_time" id="start_time"
-                           value="{{ old('start_time', '08:00') }}"
+                           value="{{ old('start_time', '05:00') }}"
                            class="w-full px-4 py-3 border border-slate-200 rounded-xl
                                   focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
                     @error('start_time')
@@ -38,7 +40,7 @@
                 <div>
                     <label for="end_time" class="block text-sm font-semibold text-slate-700 mb-2">End Time</label>
                     <input type="time" name="end_time" id="end_time"
-                           value="{{ old('end_time', '16:00') }}"
+                           value="{{ old('end_time', '17:00') }}"
                            class="w-full px-4 py-3 border border-slate-200 rounded-xl
                                   focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
                     @error('end_time')
@@ -98,5 +100,27 @@
 
     </div>
 </div>
+
+{{-- SCRIPT PARA AUTOMATIC MO-USAB ANG ORAS BASE SA PILION --}}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const shiftDropdown = document.getElementById('name');
+        const startTime = document.getElementById('start_time');
+        const endTime = document.getElementById('end_time');
+        const overnightCheckbox = document.getElementById('is_overnight');
+
+        shiftDropdown.addEventListener('change', function() {
+            if (this.value === 'Morning Shift') {
+                startTime.value = '05:00';
+                endTime.value = '17:00';
+                overnightCheckbox.checked = false;
+            } else if (this.value === 'Evening Shift') {
+                startTime.value = '17:00';
+                endTime.value = '05:00';
+                overnightCheckbox.checked = true; // Automatic check ang overnight
+            }
+        });
+    });
+</script>
 
 @endsection

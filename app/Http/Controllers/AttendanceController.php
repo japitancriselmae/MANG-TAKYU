@@ -111,6 +111,8 @@ class AttendanceController extends Controller
         $employeeId = $user->employee_id;
         $today = Carbon::today();
 
+        // GI-USAB NI NGA PART: Gikuha na nato ang schedule bisan human na ang shift
+        // Basta naa kay schedule karong adlawa (o gahapon kung overnight), makalog in ka.
         $schedule = Schedule::query()
             ->where('employee_id', $employeeId)
             ->whereDate('schedule_date', '>=', $today->copy()->subDay()->toDateString())
@@ -118,14 +120,13 @@ class AttendanceController extends Controller
             ->where('status', 'Active')
             ->whereNotNull('start_time')
             ->whereNotNull('end_time')
-            ->orderBy('schedule_date')
-            ->orderBy('start_time')
-            ->get()
-            ->first(fn (Schedule $schedule): bool => $schedule->endsAt()?->greaterThan(now()) ?? false);
+            ->orderByDesc('schedule_date')
+            ->orderByDesc('start_time')
+            ->first(); // Diri nako gikuha ang filter
 
         if (! $schedule) {
             return back()->withErrors([
-                'attendance' => 'You do not have an active shift that has not ended today.',
+                'attendance' => 'You do not have a schedule for today.',
             ]);
         }
 
@@ -151,18 +152,20 @@ class AttendanceController extends Controller
             ]);
         }
 
+        // Kini nga part kay nag-kwenta kung pila ka minutos ang imong pagka-late
         $lateMinutes = 0;
         if ($now->greaterThan($scheduleStart)) {
             $lateMinutes = $scheduleStart->diffInMinutes($now);
         }
 
+        // Kini nga part kay nag-save sa attendance isip "Late" kung nalapas sa start time
         Attendance::create([
             'employee_id' => $employeeId,
             'schedule_id' => $schedule->schedule_id,
             'date' => $today->format('Y-m-d'),
             'time_in' => $now->format('H:i:s'),
             'time_out' => null,
-            'status' => $lateMinutes > 0 ? 'Late' : 'Present',
+            'status' => $lateMinutes > 0 ? 'Late' : 'Present', // <--- Diri makita sa Manager nga LATE
             'late_minutes' => $lateMinutes,
             'undertime_minutes' => 0,
             'proof_image' => null,

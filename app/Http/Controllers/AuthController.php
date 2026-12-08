@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
 use App\Models\ActivityLog;
-use App\Models\Attendance;
+use App\Models\Attendance; // Pwede ni nimo tangtangon kung wala na magamit
 use App\Models\CookingBatch;
 use App\Models\Schedule;
 use App\Models\User;
@@ -104,7 +104,9 @@ class AuthController extends Controller
             ]);
         }
 
-        if (in_array($user->employee->role->role_name, ['Cashier', 'Kitchen Staff'], true)) {
+        $isCashierOrKitchen = in_array($user->employee->role->role_name, ['Cashier', 'Kitchen Staff'], true);
+
+        if ($isCashierOrKitchen) {
             $now = now();
             $shiftCandidates = Schedule::query()
                 ->where('employee_id', $user->employee_id)
@@ -116,55 +118,27 @@ class AuthController extends Controller
                 ->orderBy('schedule_date')
                 ->orderBy('start_time')
                 ->get();
+                
             $todayShifts = $shiftCandidates
                 ->filter(fn (Schedule $schedule): bool => $schedule->schedule_date->toDateString() === $now->toDateString());
-            $availableShift = $shiftCandidates
-                ->first(fn (Schedule $schedule): bool => $schedule->endsAt()?->greaterThan($now) ?? false);
 
-            if (! $availableShift) {
+            // Kung wala jud siyay schedule karong adlawa, i-block siya
+            if ($todayShifts->isEmpty()) {
                 $this->recordFailedLogin(
                     $activityLogger,
                     $email,
                     $user,
-                    'Login rejected because no active shift is available.',
+                    'Login rejected because no active shift is scheduled for today.',
                 );
                 Auth::logout();
 
-                $message = $todayShifts->isEmpty()
-                    ? 'No active shift is scheduled for today. Please contact your manager.'
-                    : 'Your shift has ended. You cannot log in after your scheduled end time.';
-
                 return back()
-                    ->withErrors(['email' => $message])
+                    ->withErrors(['email' => 'No active shift is scheduled for today. Please contact your manager.'])
                     ->onlyInput('email');
             }
-
-            $scheduleStart = $availableShift->startsAt();
-            $lateMinutes = $scheduleStart && $now->greaterThan($scheduleStart)
-                ? (int) $scheduleStart->diffInMinutes($now)
-                : 0;
-
-            $todayAttendance = Attendance::query()
-                ->where('employee_id', $user->employee_id)
-                ->where(function ($query) use ($now, $availableShift): void {
-                    $query->whereDate('date', $now->toDateString())
-                        ->orWhere('schedule_id', $availableShift->schedule_id);
-                })
-                ->first();
-
-            if (! $todayAttendance) {
-                Attendance::create([
-                    'employee_id' => $user->employee_id,
-                    'date' => $now->toDateString(),
-                    'schedule_id' => $availableShift->schedule_id,
-                    'time_in' => $now->format('H:i:s'),
-                    'time_out' => null,
-                    'status' => $lateMinutes > 0 ? 'Late' : 'Present',
-                    'late_minutes' => $lateMinutes,
-                    'undertime_minutes' => 0,
-                    'proof_image' => null,
-                ]);
-            }
+            
+            // Wala nay auto-create sa Attendance diri. 
+            // Pasagdan lang nato siya makalog-in, unya i-redirect sa Attendance page.
         }
 
         $activityLogger->record(
@@ -173,6 +147,12 @@ class AuthController extends Controller
             description: 'User logged in successfully.',
             subject: $user,
         );
+
+        // --- REDIRECT LOGIC ---
+        // Kung Cashier o Kitchen Staff, i-redirect sa Attendance page
+        if ($isCashierOrKitchen) {
+            return redirect()->route('attendances.index')->with('info', 'Please click "Clock In" to start your shift.');
+        }
 
         return redirect()->intended('/');
     }

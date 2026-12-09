@@ -111,8 +111,6 @@ class AttendanceController extends Controller
         $employeeId = $user->employee_id;
         $today = Carbon::today();
 
-        // GI-USAB NI NGA PART: Gikuha na nato ang schedule bisan human na ang shift
-        // Basta naa kay schedule karong adlawa (o gahapon kung overnight), makalog in ka.
         $schedule = Schedule::query()
             ->where('employee_id', $employeeId)
             ->whereDate('schedule_date', '>=', $today->copy()->subDay()->toDateString())
@@ -122,7 +120,7 @@ class AttendanceController extends Controller
             ->whereNotNull('end_time')
             ->orderByDesc('schedule_date')
             ->orderByDesc('start_time')
-            ->first(); // Diri nako gikuha ang filter
+            ->first();
 
         if (! $schedule) {
             return back()->withErrors([
@@ -152,20 +150,18 @@ class AttendanceController extends Controller
             ]);
         }
 
-        // Kini nga part kay nag-kwenta kung pila ka minutos ang imong pagka-late
         $lateMinutes = 0;
         if ($now->greaterThan($scheduleStart)) {
             $lateMinutes = $scheduleStart->diffInMinutes($now);
         }
 
-        // Kini nga part kay nag-save sa attendance isip "Late" kung nalapas sa start time
         Attendance::create([
             'employee_id' => $employeeId,
             'schedule_id' => $schedule->schedule_id,
             'date' => $today->format('Y-m-d'),
             'time_in' => $now->format('H:i:s'),
             'time_out' => null,
-            'status' => $lateMinutes > 0 ? 'Late' : 'Present', // <--- Diri makita sa Manager nga LATE
+            'status' => $lateMinutes > 0 ? 'Late' : 'Present',
             'late_minutes' => $lateMinutes,
             'undertime_minutes' => 0,
             'proof_image' => null,
@@ -265,6 +261,35 @@ class AttendanceController extends Controller
         return redirect()
             ->route('attendances.index')
             ->with('success', 'Clock out recorded successfully.');
+    }
+
+    // ==========================================
+    // BAG-ONG FUNCTION PARA MAKA-UNDO SA CLOCK OUT
+    // ==========================================
+    public function undoClockOut(Attendance $attendance)
+    {
+        $this->authorizeAttendance($attendance);
+
+        if (! $attendance->time_out) {
+            return back()->withErrors(['attendance' => 'This attendance record has not been clocked out yet.']);
+        }
+
+        // I-check kung bag-o pa ba na-clock out (15 minutes limit)
+        $dateTimeOut = Carbon::parse($attendance->date->format('Y-m-d') . ' ' . $attendance->time_out);
+        
+        if (now()->diffInMinutes($dateTimeOut) > 15) {
+            return back()->with('error', 'Cannot undo. It has been more than 15 minutes since you clocked out.');
+        }
+
+        // I-reset ang time_out ug ang undertime_minutes pabalik sa 0
+        $attendance->update([
+            'time_out' => null,
+            'undertime_minutes' => 0,
+        ]);
+
+        return redirect()
+            ->route('attendances.index')
+            ->with('success', 'Clock out cancelled. You can now clock out again.');
     }
 
     public function show(Attendance $attendance)

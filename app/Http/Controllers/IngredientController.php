@@ -19,8 +19,11 @@ class IngredientController extends Controller
     public function create()
     {
         $categories = InventoryCategory::orderBy('name')->get();
+        
+        // Kuhaon ang mga existing ingredient names para sa dropdown
+        $existingIngredients = Ingredient::select('ingredient_name')->orderBy('ingredient_name')->get();
 
-        return view('ingredients.create', compact('categories'));
+        return view('ingredients.create', compact('categories', 'existingIngredients'));
     }
 
     public function store(Request $request, ActivityLogger $activityLogger)
@@ -101,8 +104,11 @@ class IngredientController extends Controller
     public function edit(Ingredient $ingredient)
     {
         $categories = InventoryCategory::orderBy('name')->get();
+        
+        // Kuhaon ang mga existing ingredient names para sa dropdown
+        $existingIngredients = Ingredient::select('ingredient_name')->orderBy('ingredient_name')->get();
 
-        return view('ingredients.edit', compact('ingredient', 'categories'));
+        return view('ingredients.edit', compact('ingredient', 'categories', 'existingIngredients'));
     }
 
     public function update(Request $request, Ingredient $ingredient, ActivityLogger $activityLogger)
@@ -215,9 +221,6 @@ class IngredientController extends Controller
             ->with('success', 'Ingredient deleted successfully.');
     }
 
-    /**
-     * @return array{ ingredient_name: string, sku: string|null, category_id: int|null, unit: string, minimum_stock: string, purchase_price: string, status: string }
-     */
     private function auditValues(Ingredient $ingredient): array
     {
         return [

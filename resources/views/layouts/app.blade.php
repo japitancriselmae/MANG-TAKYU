@@ -74,7 +74,7 @@
     }
     if ($team) $navGroups[] = ['label' => 'Team', 'items' => $team];
 
-        $inv = [];
+    $inv = [];
     if ($isManagerLike) {
         $inv[] = ['route' => 'products.index', 'label' => 'Products', 'icon' => 'box'];
     }
@@ -188,14 +188,14 @@
                 @endif
             </div>
 
-            {{-- DATE & TIME (Gibalik nako) --}}
+            {{-- DATE & TIME --}}
             @if (!request()->routeIs('dashboard'))
                 <div class="hidden md:block">
                     @include('partials.datetime')
                 </div>
             @endif
 
-            {{-- NOTIFICATION BELL (Gibalik nako) --}}
+            {{-- NOTIFICATION BELL --}}
             @if ($isManagerLike || $authRole === 'Cashier')
                 <div class="relative">
                     @if ($authRole === 'Cashier')
@@ -211,6 +211,17 @@
                                     {{ $kitchenBatchNotificationCount }}
                                 </span>
                             </button>
+                            
+                            {{-- KINI ANG DROPDOWN PARA SA CASHIER --}}
+                            <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:w-96 z-50">
+                                <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                                    <h3 class="font-semibold text-slate-800 text-sm">Kitchen Notifications</h3>
+                                </div>
+                                <div id="cashierNotificationList" class="max-h-96 overflow-y-auto p-4 text-center text-sm text-slate-500">
+                                    No new notifications.
+                                </div>
+                            </div>
+                            
                         </div>
                     @else
                         <button id="notificationButton" type="button" class="relative p-2 rounded-lg hover:bg-slate-100 text-slate-600">
@@ -362,5 +373,7 @@
     #sidebar ::-webkit-scrollbar { width: 8px; background: #0B0B0B; }
     #sidebar ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
 </style>
+
+@stack('scripts') 
 </body>
 </html>

@@ -18,9 +18,17 @@
                 </label>
                 <input type="text" name="ingredient_name" id="ingredient_name"
                        value="{{ old('ingredient_name') }}" required maxlength="255"
-                       placeholder="Chicken Breast"
+                       placeholder="Type or select an ingredient..."
+                       list="ingredient_suggestions"
                        class="w-full px-4 py-3 border border-slate-200 rounded-xl
                               focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                
+                {{-- DROPDOWN LIST SA MGA EXISTING INGREDIENTS --}}
+                <datalist id="ingredient_suggestions">
+                    @foreach($existingIngredients ?? [] as $existing)
+                        <option value="{{ $existing->ingredient_name }}">
+                    @endforeach
+                </datalist>
             </div>
 
             <div class="grid gap-5 sm:grid-cols-2">
@@ -45,10 +53,23 @@
                 <label for="unit" class="block text-sm font-semibold text-slate-700 mb-2">
                     Unit
                 </label>
-                <input type="text" name="unit" id="unit" value="{{ old('unit') }}"
-                       required maxlength="50" placeholder="kg, pcs, cups, liters"
-                       class="w-full px-4 py-3 border border-slate-200 rounded-xl
-                              focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                <select name="unit" id="unit" required
+                        class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white
+                               focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                    <option value="" disabled {{ old('unit') ? '' : 'selected' }}>Select a unit...</option>
+                    <option value="pcs" {{ old('unit') == 'pcs' ? 'selected' : '' }}>pcs (Pieces)</option>
+                    <option value="kg" {{ old('unit') == 'kg' ? 'selected' : '' }}>kg (Kilograms)</option>
+                    <option value="g" {{ old('unit') == 'g' ? 'selected' : '' }}>g (Grams)</option>
+                    <option value="L" {{ old('unit') == 'L' ? 'selected' : '' }}>L (Liters)</option>
+                    <option value="mL" {{ old('unit') == 'mL' ? 'selected' : '' }}>mL (Milliliters)</option>
+                    <option value="packs" {{ old('unit') == 'packs' ? 'selected' : '' }}>packs</option>
+                    <option value="sacks" {{ old('unit') == 'sacks' ? 'selected' : '' }}>sacks</option>
+                    <option value="cans" {{ old('unit') == 'cans' ? 'selected' : '' }}>cans</option>
+                    <option value="bottles" {{ old('unit') == 'bottles' ? 'selected' : '' }}>bottles</option>
+                    <option value="cups" {{ old('unit') == 'cups' ? 'selected' : '' }}>cups</option>
+                    <option value="tbsp" {{ old('unit') == 'tbsp' ? 'selected' : '' }}>tbsp (Tablespoons)</option>
+                    <option value="tsp" {{ old('unit') == 'tsp' ? 'selected' : '' }}>tsp (Teaspoons)</option>
+                </select>
             </div>
 
             <label for="purchase_price" class="block text-sm font-semibold text-slate-700">

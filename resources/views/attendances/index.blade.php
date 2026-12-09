@@ -20,6 +20,11 @@
         {{ session('info') }}
     </div>
 @endif
+@if (session('error'))
+    <div class="mb-5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+        {{ session('error') }}
+    </div>
+@endif
 @if ($errors->has('attendance') || $errors->has('proof_image'))
     <div class="mb-5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
         {{ $errors->first('attendance') }}
@@ -42,25 +47,45 @@
 @if (!$isManagerLike && $myEmployeeId)
     <div class="mb-6 flex justify-end">
         @if (!$todayRecord)
-            <form action="{{ route('attendances.store') }}" method="POST">
+            <form action="{{ route('attendances.store') }}" method="POST" onsubmit="return confirmAttendanceAction(this, event, 'Clock In')">
                 @csrf
-                <button type="submit" class="px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg shadow-green-500/30 transition flex items-center gap-2">
+                {{-- GIBUTANGAN OG INLINE STYLE ARON SIGURADO NGA BERDE GYUD --}}
+                <button type="submit" class="px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg shadow-green-500/30 transition flex items-center gap-2" style="background-color: #16a34a !important; color: #ffffff !important;">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path></svg>
                     Clock In
                 </button>
             </form>
         @elseif ($todayRecord && !$todayRecord->time_out)
-            <form action="{{ route('attendances.clock-out', $todayRecord) }}" method="POST">
+            <form action="{{ route('attendances.clock-out', $todayRecord) }}" method="POST" onsubmit="return confirmAttendanceAction(this, event, 'Clock Out')">
                 @csrf
-                <button type="submit" class="px-6 py-3 bg-[#E31E24] hover:bg-red-700 text-white font-bold rounded-xl shadow-lg shadow-red-500/30 transition flex items-center gap-2">
+                {{-- GIBUTANGAN OG INLINE STYLE ARON SIGURADO NGA PULA GYUD --}}
+                <button type="submit" class="px-6 py-3 bg-[#E31E24] hover:bg-red-700 text-white font-bold rounded-xl shadow-lg shadow-red-500/30 transition flex items-center gap-2" style="background-color: #E31E24 !important; color: #ffffff !important;">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
                     Clock Out
                 </button>
             </form>
         @else
-            <div class="px-5 py-3 bg-slate-100 border border-slate-200 text-slate-500 rounded-xl font-semibold flex items-center gap-2 text-sm">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                Shift Completed for Today
+            {{-- Shift Completed ug Undo Button --}}
+            <div class="flex flex-col items-end gap-2">
+                <div class="px-5 py-3 bg-slate-100 border border-slate-200 text-slate-500 rounded-xl font-semibold flex items-center gap-2 text-sm">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    Shift Completed for Today
+                </div>
+
+                @php
+                    // I-check kung ang pagka-clock out kay bag-o pa (15 mins limit)
+                    $timeOutCarbon = \Carbon\Carbon::parse($todayRecord->time_out);
+                    $isRecentlyClockedOut = now()->diffInMinutes($timeOutCarbon) <= 15;
+                @endphp
+
+                @if($isRecentlyClockedOut)
+                    <form action="{{ route('attendances.undo-clock-out', $todayRecord) }}" method="POST" onsubmit="return confirm('Are you sure you want to undo your Clock Out?')">
+                        @csrf
+                        <button type="submit" class="text-xs text-red-500 hover:text-red-700 underline font-semibold cursor-pointer">
+                            Clocked out by mistake? Undo
+                        </button>
+                    </form>
+                @endif
             </div>
         @endif
     </div>
@@ -217,29 +242,23 @@
                                 @endif
                             </td>
 
-                            {{-- ============================================================
-                                 BAG-ONG LATE / UT DISPLAY
-                            ============================================================ --}}
+                            {{-- LATE / UT DISPLAY --}}
                             <td class="px-6 py-4 text-right">
                                 @php
-                                    // I-convert ang minutes ngadto sa Hours ug Minutes
                                     $lateH = floor($record->late_minutes / 60);
                                     $lateM = $record->late_minutes % 60;
                                     $utH = floor($record->undertime_minutes / 60);
                                     $utM = $record->undertime_minutes % 60;
                                     
-                                    // Format: "15h 31m" kung naay hours, "0m" kung wala
                                     $lateString = $lateH > 0 ? "{$lateH}h {$lateM}m" : "{$lateM}m";
                                     $utString = $utH > 0 ? "{$utH}h {$utM}m" : "{$utM}m";
                                 @endphp
                                 
                                 <div class="flex flex-col items-end gap-1">
-                                    {{-- Late Badge --}}
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200" title="{{ $record->late_minutes }} total minutes late">
                                         Late: {{ $lateString }}
                                     </span>
                                     
-                                    {{-- Undertime Badge --}}
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200" title="{{ $record->undertime_minutes }} total minutes undertime">
                                         UT: {{ $utString }}
                                     </span>
@@ -281,6 +300,30 @@
 </div>
 
 <script>
+    // FUNCTION PARA SA WARNING UG DOUBLE CLICK
+    function confirmAttendanceAction(form, event, actionName) {
+        // Gi-English ang warning message
+        if (!confirm(`Are you sure you want to ${actionName}? You cannot undo this time.`)) {
+            event.preventDefault();
+            return false;
+        }
+
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `
+                <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg> 
+                Processing...
+            `;
+            btn.classList.add('opacity-75', 'cursor-not-allowed');
+        }
+        return true; 
+    }
+
+    // IMAGE VIEWER FUNCTIONS
     function openImageViewer(src) {
         const viewer = document.getElementById('imageViewer');
         const img    = document.getElementById('viewerImage');

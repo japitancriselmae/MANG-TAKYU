@@ -8,53 +8,10 @@
 
 @php
     $activeTab = $activeTab ?? 'products';
-    $alertCount = $outOfStockInventories->count() + $lowStockInventories->count();
 @endphp
 
-{{-- ============ TABS ============ --}}
-<div class="mb-6 border-b border-slate-200 overflow-x-auto">
-    <nav class="flex flex-nowrap gap-1 -mb-px min-w-max">
-        <a href="{{ route('products.index', ['tab' => 'products']) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
-                  {{ $activeTab === 'products' ? 'border-[#E31E24] text-[#E31E24]' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
-            Products
-            <span class="px-2 py-0.5 rounded-full text-xs font-bold {{ $activeTab === 'products' ? 'bg-red-100 text-[#E31E24]' : 'bg-slate-100 text-slate-500' }}">{{ $products->count() }}</span>
-        </a>
-
-        <a href="{{ route('products.index', ['tab' => 'recipes']) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
-                  {{ $activeTab === 'recipes' ? 'border-[#E31E24] text-[#E31E24]' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
-            Recipes
-            <span class="px-2 py-0.5 rounded-full text-xs font-bold {{ $activeTab === 'recipes' ? 'bg-red-100 text-[#E31E24]' : 'bg-slate-100 text-slate-500' }}">{{ $productIngredients->count() }}</span>
-        </a>
-
-        <a href="{{ route('products.index', ['tab' => 'stock']) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
-                  {{ $activeTab === 'stock' ? 'border-[#E31E24] text-[#E31E24]' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
-            Stock & Alerts
-            @if($alertCount > 0)
-                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-500 text-white shadow-sm">{{ $alertCount }}</span>
-            @endif
-        </a>
-
-        <a href="{{ route('inventories.index', ['tab' => 'import']) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 transition hover:text-slate-700 hover:border-slate-300">
-            Import Stock CSV
-        </a>
-
-        <a href="{{ route('products.index', ['tab' => 'categories']) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
-                  {{ $activeTab === 'categories' ? 'border-[#E31E24] text-[#E31E24]' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
-            Categories
-        </a>
-
-        <a href="{{ route('products.index', ['tab' => 'reports']) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
-                  {{ $activeTab === 'reports' ? 'border-[#E31E24] text-[#E31E24]' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
-            Inventory Reports
-        </a>
-    </nav>
-</div>
+{{-- UNIFIED TABS --}}
+@include('partials.inventory-tabs')
 
 {{-- ========================================== --}}
 {{-- TAB 1: PRODUCTS --}}
@@ -67,7 +24,6 @@
         </a>
     </div>
 
-    <!-- Existing Products Form and Table ... -->
     <form method="GET" action="{{ route('products.index') }}" class="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
         <input type="hidden" name="tab" value="products">
         <input id="product-search" type="search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Search products" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-[#E31E24] focus:ring-[#E31E24]/20">
@@ -263,7 +219,7 @@
 @endif
 
 {{-- ========================================== --}}
-{{-- TAB 4: CATEGORIES (Gikuha gikan sa Inventory Categories) --}}
+{{-- TAB 4: CATEGORIES --}}
 {{-- ========================================== --}}
 @if ($activeTab === 'categories')
     <div class="flex items-center justify-between mb-6">
@@ -289,7 +245,8 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($categories as $category)
                         <tr class="hover:bg-slate-50 transition">
-                            <td class="px-6 py-4 font-semibold text-slate-800">{{ $category->category_name }}</td>
+                            {{-- GIKUHA NAKO ANG _name kay standard --}}
+                            <td class="px-6 py-4 font-semibold text-slate-800">{{ $category->name }}</td>
                             <td class="px-6 py-4 text-slate-600">{{ $category->inventories_count }}</td>
                             <td class="px-6 py-4 text-right">
                                 <a href="{{ route('inventory-categories.edit', $category) }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-100 text-blue-700 hover:bg-blue-200">Edit</a>
@@ -305,7 +262,7 @@
 @endif
 
 {{-- ========================================== --}}
-{{-- TAB 5: INVENTORY REPORTS (Gikuha gikan sa Reports) --}}
+{{-- TAB 5: INVENTORY REPORTS --}}
 {{-- ========================================== --}}
 @if ($activeTab === 'reports')
     <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mb-6">
@@ -351,11 +308,12 @@
                         <tr class="hover:bg-slate-50">
                             <td class="px-6 py-4 font-semibold text-slate-800">{{ $inv->ingredient->ingredient_name ?? 'N/A' }}</td>
                             <td class="px-6 py-4 text-slate-600">{{ $inv->ingredient->sku ?? 'N/A' }}</td>
-                            <td class="px-6 py-4 text-slate-600">{{ $inv->ingredient->category->category_name ?? 'N/A' }}</td>
+                            {{-- GIKUHA NAKO ANG RELATIONSHIP NAME UG PURCHASE_PRICE PARA MO-MATCH SA CONTROLLER --}}
+                            <td class="px-6 py-4 text-slate-600">{{ $inv->ingredient->inventoryCategory->name ?? 'N/A' }}</td>
                             <td class="px-6 py-4 font-bold text-slate-800">{{ $inv->quantity }}</td>
                             <td class="px-6 py-4 text-slate-600">{{ $inv->minimum_stock }}</td>
-                            <td class="px-6 py-4 text-slate-600">₱{{ number_format($inv->ingredient->unit_cost ?? 0, 2) }}</td>
-                            <td class="px-6 py-4 font-bold text-slate-800">₱{{ number_format(($inv->quantity * ($inv->ingredient->unit_cost ?? 0)), 2) }}</td>
+                            <td class="px-6 py-4 text-slate-600">₱{{ number_format($inv->ingredient->purchase_price ?? 0, 2) }}</td>
+                            <td class="px-6 py-4 font-bold text-slate-800">₱{{ number_format(($inv->quantity * ($inv->ingredient->purchase_price ?? 0)), 2) }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="7" class="px-6 py-8 text-center text-slate-500">No inventory records match this report.</td></tr>

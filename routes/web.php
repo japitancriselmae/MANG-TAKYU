@@ -56,7 +56,7 @@ Route::post(
 
 Route::middleware('auth')->group(function () {
 
-    // --- REPORT ROUTES (Gikuha nako diri para organized) ---
+    // --- REPORT ROUTES ---
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/create', [ReportController::class, 'create'])->name('reports.create');
     Route::post('/reports', [ReportController::class, 'store'])->name('reports.store');
@@ -112,7 +112,6 @@ Route::middleware('auth')->group(function () {
     // =================================================
 
     Route::middleware('role:Admin,Manager')->group(function () {
-        // ... (ang uban nimong existing routes dinhi kay okay ra)
         Route::get(
             '/reports/transactions',
             TransactionReportController::class
@@ -128,10 +127,16 @@ Route::middleware('auth')->group(function () {
             InventoryReportController::class
         )->name('reports.inventory');
 
+        // 👇 GIKUHA NAKO ANG INDEX SA RESOURCE UG GIBUTANGAN OG REDIRECT 👇
+        Route::get('inventory-categories', function () {
+            return redirect()->route('inventories.index', ['tab' => 'categories']);
+        })->name('inventory-categories.index');
+
         Route::resource(
             'inventory-categories',
             InventoryCategoryController::class
-        );
+        )->except(['index']);
+        // 👆 KUTOB DINHI 👆
 
         Route::resource(
             'roles',
@@ -314,4 +319,7 @@ Route::middleware('auth')->group(function () {
         'attendances',
         AttendanceController::class
     );
+    
+    Route::post('/attendances/{attendance}/undo-clock-out', 
+    [AttendanceController::class, 'undoClockOut'])->name('attendances.undo-clock-out');
 });

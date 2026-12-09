@@ -113,7 +113,6 @@
                     <label class="block mb-1 text-xs font-semibold text-slate-600">Method</label>
                     <select name="additional_payment_method" id="additional_payment_method"
                             class="w-full mb-3 px-3 py-2.5 border border-slate-200 rounded-lg bg-white text-sm focus:outline-none focus:border-[#E31E24]">
-                        <option value="">Select method</option>
                         <option value="Cash" {{ old('additional_payment_method') === 'Cash' ? 'selected' : '' }}>Cash</option>
                         <option value="GCash" {{ old('additional_payment_method') === 'GCash' ? 'selected' : '' }}>GCash</option>
                     </select>

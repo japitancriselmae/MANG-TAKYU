@@ -5,61 +5,14 @@
 @section('page-subtitle', 'Track stock levels and manage ingredients.')
 
 @section('content')
+{{-- KINI NALANG NGA LINYA ANG NAHABILIN PARA SA TABS --}}
+@include('partials.inventory-tabs')
 
 @php
     $isStockTab = $activeTab === 'stock';
     $isIngredientsTab = $activeTab === 'ingredients';
     $isImportTab = $activeTab === 'import';
 @endphp
-
-<div class="mb-6 border-b border-slate-200">
-    <nav class="flex flex-wrap gap-1 -mb-px">
-        <a href="{{ route('inventories.index', ['tab' => 'stock']) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
-                  {{ $isStockTab
-                        ? 'border-[#E31E24] text-[#E31E24]'
-                        : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
-            <span class="w-4 h-4">
-                @include('partials.icon', ['name' => 'archive'])
-            </span>
-            Stock Items
-            <span class="px-2 py-0.5 rounded-full text-xs font-bold
-                         {{ $isStockTab ? 'bg-red-100 text-[#E31E24]' : 'bg-slate-100 text-slate-500' }}">
-                {{ $inventories->count() }}
-            </span>
-        </a>
-
-        <a href="{{ route('inventory-categories.index') }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-slate-500 transition hover:text-[#E31E24]">
-            Categories
-            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold">{{ $categories->count() }}</span>
-        </a>
-        <a href="{{ route('inventories.index', ['tab' => 'ingredients']) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
-                  {{ $isIngredientsTab
-                        ? 'border-[#E31E24] text-[#E31E24]'
-                        : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
-            <span class="w-4 h-4">
-                @include('partials.icon', ['name' => 'box'])
-            </span>
-            Ingredients
-            <span class="px-2 py-0.5 rounded-full text-xs font-bold
-                         {{ $isIngredientsTab ? 'bg-red-100 text-[#E31E24]' : 'bg-slate-100 text-slate-500' }}">
-                {{ $ingredients->count() }}
-            </span>
-        </a>
-
-        <a href="{{ route('inventories.index', ['tab' => 'import']) }}"
-           class="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition
-                  {{ $isImportTab
-                        ? 'border-[#E31E24] text-[#E31E24]'
-                        : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
-            Import Stock CSV
-        </a>
-
-
-    </nav>
-</div>
 
 @if ($isStockTab)
 

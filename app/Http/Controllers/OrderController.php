@@ -126,7 +126,7 @@ class OrderController extends Controller
                 'required_if:payment_method,GCash',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:5120',
+                'max:10240', 
             ],
         ]);
 
@@ -494,11 +494,6 @@ class OrderController extends Controller
             $newTotal += (float) $product->price * (int) $item['quantity'];
         }
 
-        /*
-         * Validate the additional payment before touching the database.
-         * Failing inside the transaction after the order items were already
-         * replaced would commit a half-applied order.
-         */
         $balanceDue = $newTotal - $previousTotal;
 
         if ($balanceDue > 0) {
@@ -741,10 +736,6 @@ class OrderController extends Controller
 
     public function preparing(Order $order, ActivityLogger $activityLogger)
     {
-        /*
-         * Kitchen Staff must be able
-         * to handle any order.
-         */
         $this->authorizeKitchenAction();
 
         if ($order->status !== 'Confirmed') {
@@ -778,10 +769,6 @@ class OrderController extends Controller
 
     public function ready(Order $order, ActivityLogger $activityLogger)
     {
-        /*
-         * Kitchen Staff must be able
-         * to handle any order.
-         */
         $this->authorizeKitchenAction();
 
         if ($order->status !== 'Preparing') {
@@ -949,20 +936,14 @@ class OrderController extends Controller
 
         $requiredIngredients = $this->collectRequiredIngredients($order);
 
-        if ($requiredIngredients instanceof string) {
+        // 👇 GIKAN SA instanceof string, NAHIMO NANG is_string() 👇
+        if (is_string($requiredIngredients)) {
             return $requiredIngredients;
         }
 
         return $this->applyIngredientChanges($requiredIngredients, $order, $activityLogger);
     }
 
-    /**
-     * Reconcile inventory against an order after its items changed.
-     *
-     * Returns stock for ingredients no longer needed and deducts stock for
-     * newly added ingredients, so editing an order can never let inventory
-     * drift away from the recipes that were actually consumed.
-     */
     private function reconcileOrderIngredients(
         Order $order,
         array $newItems,
@@ -970,13 +951,15 @@ class OrderController extends Controller
     ): ?string {
         $previousRequirements = $this->collectRequiredIngredients($order);
 
-        if ($previousRequirements instanceof string) {
+        // 👇 GIKAN SA instanceof string, NAHIMO NANG is_string() 👇
+        if (is_string($previousRequirements)) {
             return $previousRequirements;
         }
 
         $newRequirements = $this->collectRequirementsForItems($newItems);
 
-        if ($newRequirements instanceof string) {
+        // 👇 GIKAN SA instanceof string, NAHIMO NANG is_string() 👇
+        if (is_string($newRequirements)) {
             return $newRequirements;
         }
 
@@ -1000,11 +983,6 @@ class OrderController extends Controller
         return $this->applyIngredientChanges($ingredientChanges, $order, $activityLogger);
     }
 
-    /**
-     * Sum the ingredients an order's current items consume.
-     *
-     * @return array<int, array{ingredient_name: string, quantity: float}>|string
-     */
     private function collectRequiredIngredients(Order $order): array|string
     {
         $items = $order->orderItems
@@ -1017,12 +995,6 @@ class OrderController extends Controller
         return $this->collectRequirementsForItems($items);
     }
 
-    /**
-     * Sum the ingredients a set of product quantities consumes.
-     *
-     * @param  array<int, array{product_id: int, quantity: int}>  $items
-     * @return array<int, array{ingredient_name: string, quantity: float}>|string
-     */
     private function collectRequirementsForItems(array $items): array|string
     {
         if ($items === []) {
@@ -1062,12 +1034,6 @@ class OrderController extends Controller
         return $requiredIngredients;
     }
 
-    /**
-     * Apply signed ingredient changes to inventory, locking every row before
-     * it is read so two concurrent edits cannot both pass the stock check.
-     *
-     * @param  array<int, array{ingredient_name: string, quantity: float}>  $changes
-     */
     private function applyIngredientChanges(
         array $changes,
         Order $order,
@@ -1132,9 +1098,6 @@ class OrderController extends Controller
         return null;
     }
 
-    /**
-     * @return array{ status: string, order_type: string, is_fresh_chicken: bool, total_amount: string, item_count: int }
-     */
     private function auditValues(Order $order): array
     {
         return [
@@ -1146,16 +1109,6 @@ class OrderController extends Controller
         ];
     }
 
-    /*
-     * Normal order access.
-     *
-     * Manager:
-     * Can access all orders.
-     *
-     * Cashier:
-     * Can access orders created
-     * by their own employee account.
-     */
     private function authorizeOrder(
         Order $order
     ): void {
@@ -1182,15 +1135,6 @@ class OrderController extends Controller
         );
     }
 
-    /*
-     * Kitchen action access.
-     *
-     * Manager:
-     * Can prepare and ready any order.
-     *
-     * Kitchen Staff:
-     * Can prepare and ready any order.
-     */
     private function authorizeKitchenAction(): void
     {
         $user = auth()->user();

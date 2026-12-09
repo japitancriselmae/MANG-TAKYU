@@ -183,7 +183,6 @@
                         <span class="mb-2 block text-sm font-semibold text-slate-700">Payment method</span>
                         <select name="payment_method" id="payment_method" required
                                 class="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 focus:border-[#E31E24] focus:outline-none focus:ring-2 focus:ring-[#E31E24]/20">
-                            <option value="">Select method</option>
                             <option value="Cash" {{ old('payment_method') === 'Cash' ? 'selected' : '' }}>Cash</option>
                             <option value="GCash" {{ old('payment_method') === 'GCash' ? 'selected' : '' }}>GCash</option>
                         </select>
@@ -229,7 +228,7 @@
 
 @push('scripts')
 <script>
-(() => {
+document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('orderForm');
     const productCards = [...document.querySelectorAll('.product-card')];
     const orderTypeInputs = [...document.querySelectorAll('input[name="order_type"]')];
@@ -247,6 +246,7 @@
     const totalDisplay = document.getElementById('totalAmount');
     const changeDisplay = document.getElementById('changeAmount');
     const cartCount = document.getElementById('cartCount');
+    
     const quantityFor = (card) => Number(card.querySelector('.product-quantity').textContent) || 0;
     const selectedType = () => orderTypeInputs.find((input) => input.checked)?.value || '';
     const formatMoney = (value) => '₱' + value.toFixed(2);
@@ -352,9 +352,13 @@
             const quantity = quantityFor(card);
             const productIdInput = card.parentElement.querySelector(`input[name="items[${card.dataset.index}][product_id]"]`);
             const quantityInput = card.parentElement.querySelector(`input[name="items[${card.dataset.index}][quantity]"]`);
-            productIdInput.disabled = quantity === 0;
-            quantityInput.disabled = quantity === 0;
-            quantityInput.value = quantity;
+            
+            // Safety check aron dili mo-error kung wala makita ang inputs
+            if (productIdInput && quantityInput) {
+                productIdInput.disabled = quantity === 0;
+                quantityInput.disabled = quantity === 0;
+                quantityInput.value = quantity;
+            }
 
             if (quantity === 0) {
                 return;
@@ -489,10 +493,11 @@
         }
     });
 
+    // Initialize state
     updateMenuState();
     updateCart();
     updatePaymentMethod();
-})();
+});
 </script>
 @endpush
 

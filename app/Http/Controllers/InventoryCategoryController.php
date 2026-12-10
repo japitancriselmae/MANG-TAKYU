@@ -12,9 +12,6 @@ use Illuminate\Validation\Rule;
 
 class InventoryCategoryController extends Controller
 {
-        /**
-     * Display a listing of the resource.
-     */
     public function index(Request $request): View
     {
         $validated = $request->validate([
@@ -26,7 +23,7 @@ class InventoryCategoryController extends Controller
         $categories = InventoryCategory::query()
             ->withCount('ingredients')
             ->when($search, function ($query, $search) {
-                // KINI ANG IMPORTANTE: Gipangitaan nato ang 'name' UG 'description'
+                // Kini nga part ang nag-search sa name ug description
                 return $query->where('name', 'like', '%' . $search . '%')
                              ->orWhere('description', 'like', '%' . $search . '%');
             })
@@ -36,17 +33,12 @@ class InventoryCategoryController extends Controller
 
         return view('inventory-categories.index', compact('categories', 'search'));
     }
-    /**
-     * Show the form for creating a new resource.
-     */
+
     public function create(): View
     {
         return view('inventory-categories.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request, ActivityLogger $activityLogger): RedirectResponse
     {
         $validated = $request->validate([
@@ -56,6 +48,10 @@ class InventoryCategoryController extends Controller
 
         $category = DB::transaction(function () use ($validated, $activityLogger): InventoryCategory {
             $category = InventoryCategory::create($validated);
+
+            // KUNG NAA KAY TENANT_ID SA IMONG MODEL, KUHAON NIMO KINI NGA COMMENT:
+            // $category->tenant_id = auth()->user()->tenant_id;
+            // $category->save();
 
             $activityLogger->record(
                 action: 'inventory_category.created',
@@ -73,9 +69,6 @@ class InventoryCategoryController extends Controller
             ->with('success', 'Inventory category created successfully.');
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show(InventoryCategory $inventoryCategory): View
     {
         $ingredients = $inventoryCategory->ingredients()
@@ -89,17 +82,11 @@ class InventoryCategoryController extends Controller
         );
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(InventoryCategory $inventoryCategory): View
     {
         return view('inventory-categories.edit', compact('inventoryCategory'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(
         Request $request,
         InventoryCategory $inventoryCategory,
@@ -138,9 +125,6 @@ class InventoryCategoryController extends Controller
             ->with('success', 'Inventory category updated successfully.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(
         InventoryCategory $inventoryCategory,
         ActivityLogger $activityLogger,

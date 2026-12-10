@@ -6,7 +6,6 @@
 
 @section('content')
 
-{{-- KINI ANG TABS SA IBABAW --}}
 @include('partials.inventory-tabs')
 
 <div class="flex flex-col gap-6">
@@ -46,7 +45,6 @@
                         <tr class="hover:bg-slate-50">
                             <td class="px-5 py-4">
                                 <a class="font-semibold text-slate-900 hover:text-[#E31E24]" href="{{ route('inventory-categories.show', $category) }}">{{ $category->name }}</a>
-                                {{-- GIBUTANGAN NAKOG DATA-TEST PARA MA-SIGURO NGA MAKITA SA TEST --}}
                                 <p class="mt-1 max-w-xl truncate text-xs text-slate-500">{{ $category->description ?: 'No description' }}</p>
                             </td>
                             <td class="px-5 py-4 tabular-nums text-slate-700">{{ $category->ingredients_count }}</td>

@@ -1,0 +1,46 @@
+name: Laravel CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  laravel-build:
+    runs-on: ubuntu-latest
+
+    steps:
+    # 1. I-clone ang imong code gikan sa GitHub
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    # 2. I-setup ang PHP
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.3'
+        extensions: mbstring, dom, fileinfo, mysql
+
+    # 3. I-install ang Composer dependencies
+    - name: Install Composer Dependencies
+      run: composer install --no-progress --prefer-dist --optimize-autoloader
+
+    # 4. I-setup ang Node.js
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+
+    # 5. I-install ang NPM dependencies
+    - name: Install NPM Dependencies
+      run: npm install
+
+    # 6. I-run ang npm run build (KINI ANG IMPORTANTE NGA PART)
+    - name: Build Frontend Assets (Vite)
+      run: npm run build
+      
+    # 7. (Optional) I-run ang tests kung naa kay tests
+    # - name: Run Tests
+    #   run: php artisan test

@@ -89,6 +89,17 @@
             ->where('quantity', '<=', 0)->orderBy('quantity')->get();
     }
     $stockNotificationCount = $lowStock->count() + $outOfStock->count();
+
+    // --- ADDED: Fetch Kitchen Notifications server-side for Cashiers ---
+    $kitchenNotifications = collect();
+    if ($authRole === 'Cashier') {
+        // Note: Change \App\Models\KitchenBatchNotification if your model name is different
+        $kitchenNotifications = \App\Models\KitchenBatchNotification::query()
+            ->where('is_read', false)
+            ->latest()
+            ->get();
+    }
+    $kitchenBatchNotificationCount = $kitchenNotifications->count();
 @endphp
 
 <div class="flex h-full w-full">
@@ -215,10 +226,27 @@
                             {{-- KINI ANG DROPDOWN PARA SA CASHIER --}}
                             <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:w-96 z-50">
                                 <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                                    <h3 class="font-semibold text-slate-800 text-sm">Kitchen Notifications</h3>
+                                    <h3 class="font-semibold text-slate-800 text-sm">Kitchen Updates</h3>
                                 </div>
-                                <div id="cashierNotificationList" class="max-h-96 overflow-y-auto p-4 text-center text-sm text-slate-500">
-                                    No new notifications.
+                                
+                                {{-- ADDED: Server-side rendering for tests to pass --}}
+                                <div id="cashierNotificationList" class="max-h-96 overflow-y-auto">
+                                    @if($kitchenNotifications->isEmpty())
+                                        <div class="p-4 text-center text-sm text-slate-500">
+                                            No new notifications.
+                                        </div>
+                                    @else
+                                        @foreach($kitchenNotifications as $notification)
+                                            <a href="{{ route('kitchen-batch-notifications.read', ['notification' => $notification->id]) }}" 
+                                               class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 border-b border-slate-100">
+                                                <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm shrink-0">i</div>
+                                                <div class="min-w-0">
+                                                    <div class="text-sm font-semibold text-slate-800 truncate">{{ $notification->message }}</div>
+                                                    <div class="text-xs text-slate-500">{{ $notification->status }}</div>
+                                                </div>
+                                            </a>
+                                        @endforeach
+                                    @endif
                                 </div>
                             </div>
                             

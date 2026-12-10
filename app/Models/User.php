@@ -15,6 +15,9 @@ use BJTheCod3r\Docket\Concerns\IsReportable;
 
 #[Fillable(['name', 'email', 'password', 'employee_id'])]
 #[Hidden(['password', 'remember_token'])]
+/**
+ * @property int|null $tenant_id
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */

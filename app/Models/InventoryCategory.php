@@ -11,6 +11,7 @@ class InventoryCategory extends Model
     protected $fillable = [
         'name',
         'description',
+         'tenant_id',
     ];
 
     public function ingredients(): HasMany

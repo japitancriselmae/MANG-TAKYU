@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 class InventoryCategoryController extends Controller
 {
-    public function index(Request $request): View
+       public function index(Request $request): View
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -23,7 +23,6 @@ class InventoryCategoryController extends Controller
         $categories = InventoryCategory::query()
             ->withCount('ingredients')
             ->when($search, function ($query, $search) {
-                // KINI ANG FIX: Gi-group nato ang OR aron dili mabuak ang uban queries (sama sa tenant_id)
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', '%' . $search . '%')
                       ->orWhere('description', 'like', '%' . $search . '%');
@@ -41,7 +40,7 @@ class InventoryCategoryController extends Controller
         return view('inventory-categories.create');
     }
 
-    public function store(Request $request, ActivityLogger $activityLogger): RedirectResponse
+        public function store(Request $request, ActivityLogger $activityLogger): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:inventory_categories,name'],
@@ -49,13 +48,14 @@ class InventoryCategoryController extends Controller
         ]);
 
         $category = DB::transaction(function () use ($validated, $activityLogger): InventoryCategory {
-            $category = InventoryCategory::create($validated);
-
-            // KUNG NAA KAY TENANT_ID SA DATABASE, I-UNCOMMENT KINI ARON MA-SAVE:
-            // if (auth()->check() && !$category->tenant_id) {
-            //     $category->tenant_id = auth()->user()->tenant_id;
-            //     $category->save();
-            // }
+            $category = new InventoryCategory($validated);
+            
+            // KINI ANG FIX: I-set ang tenant_id kung naay auth user
+            // (Ilisi ang 'tenant_id' kung lahi ang column name nimo)
+            if (auth()->check() && !$category->tenant_id) {
+                $category->tenant_id = auth()->user()->tenant_id;
+            }
+            $category->save();
 
             $activityLogger->record(
                 action: 'inventory_category.created',

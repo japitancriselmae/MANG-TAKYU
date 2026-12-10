@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 class InventoryCategoryController extends Controller
 {
-    /**
+        /**
      * Display a listing of the resource.
      */
     public function index(Request $request): View
@@ -21,19 +21,21 @@ class InventoryCategoryController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
         ]);
 
+        $search = $validated['search'] ?? null;
+
         $categories = InventoryCategory::query()
             ->withCount('ingredients')
-            ->when(
-                $validated['search'] ?? null,
-                fn ($query, string $search) => $query->where('name', 'like', '%'.$search.'%')
-            )
+            ->when($search, function ($query, $search) {
+                // KINI ANG IMPORTANTE: Gipangitaan nato ang 'name' UG 'description'
+                return $query->where('name', 'like', '%' . $search . '%')
+                             ->orWhere('description', 'like', '%' . $search . '%');
+            })
             ->orderBy('name')
             ->paginate(12)
             ->withQueryString();
 
-        return view('inventory-categories.index', compact('categories'));
+        return view('inventory-categories.index', compact('categories', 'search'));
     }
-
     /**
      * Show the form for creating a new resource.
      */

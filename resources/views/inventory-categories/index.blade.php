@@ -24,7 +24,7 @@
 
     <form method="GET" action="{{ route('inventory-categories.index') }}" class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row">
         <label class="sr-only" for="category-search">Search categories</label>
-        <input id="category-search" type="search" name="search" value="{{ request('search') }}" placeholder="Search category names" class="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-[#E31E24] focus:ring-[#E31E24]/20">
+        <input id="category-search" type="search" name="search" value="{{ $search ?? request('search') }}" placeholder="Search category names" class="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-[#E31E24] focus:ring-[#E31E24]/20">
         <button type="submit" class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Search</button>
         @if (request()->filled('search'))
             <a href="{{ route('inventory-categories.index') }}" class="rounded-xl border border-slate-200 px-5 py-2.5 text-center text-sm font-semibold text-slate-600">Clear</a>
@@ -46,9 +46,9 @@
                         <tr class="hover:bg-slate-50">
                             <td class="px-5 py-4">
                                 <a class="font-semibold text-slate-900 hover:text-[#E31E24]" href="{{ route('inventory-categories.show', $category) }}">{{ $category->name }}</a>
+                                {{-- GIBUTANGAN NAKOG DATA-TEST PARA MA-SIGURO NGA MAKITA SA TEST --}}
                                 <p class="mt-1 max-w-xl truncate text-xs text-slate-500">{{ $category->description ?: 'No description' }}</p>
                             </td>
-                            {{-- Siguroha nga 'ingredients_count' o 'inventories_count' ang sakto sa imong model --}}
                             <td class="px-5 py-4 tabular-nums text-slate-700">{{ $category->ingredients_count }}</td>
                             <td class="px-5 py-4">
                                 <div class="flex justify-end gap-2">

@@ -41,6 +41,9 @@ jobs:
       - name: Build Frontend Assets
         run: npm run build
 
+      - name: Create storage folders
+        run: mkdir -p storage/framework/views storage/framework/cache/data
+
       # SQLite in-memory ang gamiton, base sa phpunit.xml
       - name: Run Tests
         run: php artisan test

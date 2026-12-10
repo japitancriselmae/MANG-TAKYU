@@ -40,7 +40,7 @@ class InventoryCategoryController extends Controller
         return view('inventory-categories.create');
     }
 
-        public function store(Request $request, ActivityLogger $activityLogger): RedirectResponse
+            public function store(Request $request, ActivityLogger $activityLogger): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:inventory_categories,name'],
@@ -48,14 +48,8 @@ class InventoryCategoryController extends Controller
         ]);
 
         $category = DB::transaction(function () use ($validated, $activityLogger): InventoryCategory {
-            $category = new InventoryCategory($validated);
-            
-            // KINI ANG FIX: I-set ang tenant_id kung naay auth user
-            // (Ilisi ang 'tenant_id' kung lahi ang column name nimo)
-            if (auth()->check() && !$category->tenant_id) {
-                $category->tenant_id = auth()->user()->tenant_id;
-            }
-            $category->save();
+            // Ibalik nato sa standard create kay walay tenant_id ang table
+            $category = InventoryCategory::create($validated);
 
             $activityLogger->record(
                 action: 'inventory_category.created',

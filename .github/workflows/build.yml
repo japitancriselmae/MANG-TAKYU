@@ -14,30 +14,44 @@ jobs:
     - name: Checkout Code
       uses: actions/checkout@v4
 
+    # 1. Siguraduhon nga naa ang composer.json sa root directory
+    - name: Verify composer.json exists
+      run: |
+        if [ ! -f composer.json ]; then
+          echo "Error: composer.json not found in the root directory."
+          exit 1
+        fi
+        echo "composer.json found."
+
+    # 2. I-setup ang PHP ug ang tanang gikinahanglan nga extensions
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
       with:
-        php-version: '8.3' # Siguroha nga parehas sa imong local PHP version
+        php-version: '8.3'
         extensions: mbstring, dom, fileinfo, mysql, xml, zip, gd, intl, bcmath, pdo_mysql, tokenizer, ctype, json
         coverage: none
 
+    # 3. Kopyahon ang .env file
     - name: Copy .env
       run: php -r "file_exists('.env') || copy('.env.example', '.env');"
 
+    # 4. I-install ang Composer dependencies (bisan unsa pa ka complex)
     - name: Install Composer Dependencies
       run: composer install --no-progress --prefer-dist --optimize-autoloader --no-interaction
 
+    # 5. I-generate ang application key
     - name: Generate Application Key
       run: php artisan key:generate
 
+    # 6. I-setup ang Node.js
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '20' # Gikinahanglan sa Vite
-        cache: 'npm'
+        node-version: '20'
 
+    # 7. I-install ang NPM dependencies ug i-build ang assets
     - name: Install NPM Dependencies
-      run: npm ci
+      run: npm install
 
     - name: Build Frontend Assets
       run: npm run build

@@ -150,6 +150,13 @@ class AttendanceController extends Controller
             ]);
         }
 
+        $scheduleEnd = $schedule->endsAt();
+        if (! $scheduleEnd || $now->greaterThanOrEqualTo($scheduleEnd)) {
+            return back()->withErrors([
+                'attendance' => 'You do not have an active shift that has not ended today.',
+            ]);
+        }
+
         $lateMinutes = 0;
         if ($now->greaterThan($scheduleStart)) {
             $lateMinutes = $scheduleStart->diffInMinutes($now);
@@ -275,8 +282,8 @@ class AttendanceController extends Controller
         }
 
         // I-check kung bag-o pa ba na-clock out (15 minutes limit)
-        $dateTimeOut = Carbon::parse($attendance->date->format('Y-m-d') . ' ' . $attendance->time_out);
-        
+        $dateTimeOut = Carbon::parse($attendance->date->format('Y-m-d').' '.$attendance->time_out);
+
         if (now()->diffInMinutes($dateTimeOut) > 15) {
             return back()->with('error', 'Cannot undo. It has been more than 15 minutes since you clocked out.');
         }

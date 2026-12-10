@@ -3,12 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
-use App\Models\User;
 use App\Models\Role;
+use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class EmployeeController extends Controller
 {
@@ -20,7 +21,7 @@ class EmployeeController extends Controller
         $role = auth()->user()->employee?->role?->role_name;
 
         // Gi-allow na nato ang Admin ug Manager
-        if (!in_array($role, ['Admin', 'Manager'], true)) {
+        if (! in_array($role, ['Admin', 'Manager'], true)) {
             abort(403, 'Only Admin and Manager can manage employees.');
         }
     }
@@ -73,7 +74,7 @@ class EmployeeController extends Controller
             // 2. I-save ang User Account (Automatic na)
             User::create([
                 'employee_id' => $employee->employee_id, // I-link sa employee
-                'name' => $validated['first_name'] . ' ' . $validated['last_name'],
+                'name' => $validated['first_name'].' '.$validated['last_name'],
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
             ]);
@@ -134,7 +135,7 @@ class EmployeeController extends Controller
             'last_name' => ['required', 'string', 'max:255'],
             'status' => ['required', 'in:Active,Inactive'],
             // Sa update, i-ignore ang kaugalingong email sa user
-            'email' => ['required', 'email', 'unique:users,email,' . $employee->user?->id],
+            'email' => ['sometimes', 'nullable', 'email', Rule::unique('users', 'email')->ignore($employee->user?->id)],
             'password' => ['nullable', 'string', 'min:8'], // Optional nalang ang password kung mag-edit
         ]);
 
@@ -144,7 +145,7 @@ class EmployeeController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
             $oldValues = $this->auditValues($employee);
-            
+
             // 1. I-update ang Employee
             $employee->update([
                 'role_id' => $validated['role_id'],
@@ -152,15 +153,17 @@ class EmployeeController extends Controller
                 'last_name' => $validated['last_name'],
                 'status' => $validated['status'],
             ]);
-            
+
             // 2. I-update ang User Account
             if ($user = $employee->user) {
                 $userData = [
-                    'name' => $validated['first_name'] . ' ' . $validated['last_name'],
-                    'email' => $validated['email'],
+                    'name' => $validated['first_name'].' '.$validated['last_name'],
                 ];
+                if (filled($validated['email'] ?? null)) {
+                    $userData['email'] = $validated['email'];
+                }
                 // Kung naay gi-type nga bag-ong password, ilisi
-                if (!empty($validated['password'])) {
+                if (! empty($validated['password'])) {
                     $userData['password'] = Hash::make($validated['password']);
                 }
                 $user->update($userData);

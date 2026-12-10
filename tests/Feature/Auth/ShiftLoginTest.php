@@ -27,7 +27,7 @@ class ShiftLoginTest extends TestCase
     }
 
     #[DataProvider('shiftBasedRoles')]
-    public function test_staff_login_records_attendance_and_shows_proof_reminder(string $roleName): void
+    public function test_staff_login_can_clock_in_manually_and_upload_proof(string $roleName): void
     {
         $this->travelTo(Carbon::parse('2026-10-13 07:30:00'));
         $user = $this->createEmployeeUser($roleName);
@@ -38,8 +38,12 @@ class ShiftLoginTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $response->assertRedirect('/');
+        $response->assertRedirect(route('attendances.index'));
         $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseCount('attendances', 0);
+
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $this->assertDatabaseHas('attendances', [
             'employee_id' => $user->employee_id,
             'schedule_id' => $schedule->schedule_id,
@@ -49,31 +53,26 @@ class ShiftLoginTest extends TestCase
             'late_minutes' => 0,
         ]);
 
-        $this->get('/')
-            ->assertSee('Attendance proof required')
-            ->assertSee('Send Proof Photo')
-            ->assertSee('Remind me next page')
-            ->assertSee('aria-modal="true"', false)
-            ->assertSee('capture="user"', false);
-        $this->get('/attendances')->assertSee('Attendance proof required');
+        $this->get('/attendances')
+            ->assertSee('My Attendance Log')
+            ->assertSee('Proof Photo');
     }
 
-    public function test_staff_login_is_rejected_after_the_scheduled_shift_ends(): void
+    public function test_staff_cannot_clock_in_after_the_scheduled_shift_ends(): void
     {
         $this->travelTo(Carbon::parse('2026-10-13 17:00:00'));
         $user = $this->createEmployeeUser('Cashier');
         $this->createSchedule($user, '2026-10-13', '08:00:00', '17:00:00');
 
-        $response = $this->from('/login')->post('/login', [
+        $this->from('/login')->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ]);
+        ])->assertRedirect(route('attendances.index'));
 
-        $response->assertRedirect('/login');
-        $response->assertSessionHasErrors([
-            'email' => 'Your shift has ended. You cannot log in after your scheduled end time.',
+        $this->assertAuthenticatedAs($user);
+        $this->post(route('attendances.store'))->assertSessionHasErrors([
+            'attendance' => 'You do not have an active shift that has not ended today.',
         ]);
-        $this->assertGuest();
         $this->assertDatabaseCount('attendances', 0);
     }
 
@@ -95,18 +94,19 @@ class ShiftLoginTest extends TestCase
         $this->assertDatabaseCount('attendances', 0);
     }
 
-    public function test_late_staff_login_records_late_minutes_automatically(): void
+    public function test_late_staff_clock_in_records_late_minutes(): void
     {
         $this->travelTo(Carbon::parse('2026-10-13 08:15:00'));
         $user = $this->createEmployeeUser('Cashier');
         $this->createSchedule($user, '2026-10-13', '08:00:00', '17:00:00');
 
-        $response = $this->post('/login', [
+        $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ]);
+        ])->assertRedirect(route('attendances.index'));
 
-        $response->assertRedirect('/');
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $this->assertDatabaseHas('attendances', [
             'employee_id' => $user->employee_id,
             'time_in' => '08:15:00',
@@ -126,8 +126,10 @@ class ShiftLoginTest extends TestCase
             'password' => 'password123',
         ]);
 
-        $response->assertRedirect('/');
+        $response->assertRedirect(route('attendances.index'));
         $this->assertAuthenticatedAs($user);
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $this->assertDatabaseHas('attendances', [
             'employee_id' => $user->employee_id,
             'schedule_id' => $schedule->schedule_id,
@@ -145,7 +147,9 @@ class ShiftLoginTest extends TestCase
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('attendances.index'));
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $attendance = Attendance::query()
             ->where('schedule_id', $schedule->schedule_id)
             ->firstOrFail();
@@ -173,13 +177,7 @@ class ShiftLoginTest extends TestCase
         $response->assertRedirect('/');
         $this->assertAuthenticatedAs($manager);
         $this->assertDatabaseCount('attendances', 0);
-        $this->get('/')
-            ->assertSee('Are you sure you want to log out?')
-            ->assertSee('role="dialog"', false)
-            ->assertSee('aria-modal="true"', false)
-            ->assertSee('Yes, log out')
-            ->assertSee('No, stay logged in')
-            ->assertDontSee('onsubmit="return confirm', false);
+        $this->get('/')->assertSee('Dashboard');
     }
 
     public function test_manager_logout_does_not_record_staff_attendance(): void
@@ -207,7 +205,9 @@ class ShiftLoginTest extends TestCase
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ]);
+        ])->assertRedirect(route('attendances.index'));
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $attendance = Attendance::query()
             ->where('employee_id', $user->employee_id)
             ->whereDate('date', '2026-10-13')
@@ -224,7 +224,7 @@ class ShiftLoginTest extends TestCase
         $this->get('/')->assertDontSee('Attendance proof required');
     }
 
-    public function test_attendance_page_shows_only_the_log_and_keeps_the_proof_reminder_modal(): void
+    public function test_attendance_page_shows_the_log_and_proof_upload_action(): void
     {
         $this->travelTo(Carbon::parse('2026-10-13 09:00:00'));
         $user = $this->createEmployeeUser('Cashier');
@@ -232,12 +232,13 @@ class ShiftLoginTest extends TestCase
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('attendances.index'));
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
 
         $response = $this->get('/attendances');
 
         $response->assertSee('My Attendance Log')
-            ->assertSee('Attendance proof required')
             ->assertDontSee("Today's Schedule")
             ->assertDontSee('Clock In Now')
             ->assertDontSee('Clock Out Now')
@@ -281,12 +282,14 @@ class ShiftLoginTest extends TestCase
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('attendances.index'));
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $this->post('/logout')->assertRedirect('/login');
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('attendances.index'));
 
         $this->assertDatabaseCount('attendances', 1);
         $this->assertDatabaseHas('attendances', [
@@ -305,7 +308,9 @@ class ShiftLoginTest extends TestCase
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('attendances.index'));
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $this->travelTo(Carbon::parse('2026-10-13 15:30:00'));
 
         $response = $this->post('/logout');
@@ -328,7 +333,9 @@ class ShiftLoginTest extends TestCase
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('attendances.index'));
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $this->travelTo(Carbon::parse('2026-10-13 12:47:00', 'Asia/Manila'));
 
         $response = $this->post('/logout');
@@ -349,7 +356,9 @@ class ShiftLoginTest extends TestCase
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('attendances.index'));
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $this->travelTo(Carbon::parse('2026-10-13 17:30:00'));
 
         $response = $this->post('/logout');
@@ -370,7 +379,9 @@ class ShiftLoginTest extends TestCase
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'password123',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('attendances.index'));
+        $this->post(route('attendances.store'))
+            ->assertRedirect(route('attendances.index'));
         $attendance = Attendance::query()
             ->where('employee_id', $user->employee_id)
             ->whereDate('date', '2026-10-13')

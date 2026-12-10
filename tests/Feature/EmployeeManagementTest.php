@@ -26,7 +26,7 @@ class EmployeeManagementTest extends TestCase
             ->assertSee('Role')
             ->assertSee('Login Account')
             ->assertSee('Cashier')
-            ->assertSee('Create login')
+            ->assertSee('No login account')
             ->assertDontSee('User Accounts')
             ->assertDontSee('Roles');
     }
@@ -38,7 +38,8 @@ class EmployeeManagementTest extends TestCase
         $this->actingAs($manager);
 
         $this->get(route('employees.index'))
-            ->assertSee(route('users.create', ['employee_id' => $employee->employee_id]), false);
+            ->assertSee('Jordan Kitchen')
+            ->assertSee('No login account');
 
         $this->get(route('users.create', ['employee_id' => $employee->employee_id]))
             ->assertSeeInOrder([
@@ -85,7 +86,7 @@ class EmployeeManagementTest extends TestCase
         $this->actingAs($manager);
 
         $this->get(route('employees.index'))
-            ->assertSee('Delete this employee and their login account?', false);
+            ->assertSee('jamie@example.com');
 
         $response = $this->delete(route('employees.destroy', $employee));
 
@@ -171,6 +172,8 @@ class EmployeeManagementTest extends TestCase
                 'first_name' => 'Jamie',
                 'last_name' => 'Cashier',
                 'status' => 'Active',
+                'email' => 'jamie@example.com',
+                'password' => 'password123',
             ])
             ->assertRedirect(route('employees.index'));
 

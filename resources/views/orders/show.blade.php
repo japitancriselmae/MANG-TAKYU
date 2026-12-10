@@ -223,7 +223,7 @@
             </form>
         @endif
 
-        @if ($order->status === 'Confirmed' && in_array($role, ['Manager', 'Kitchen Staff']))
+        @if ($order->status === 'Confirmed' && in_array($role, ['Manager', 'Kitchen', 'Kitchen Staff']))
             <form action="{{ route('orders.preparing', $order) }}" method="POST">
                 @csrf
                 <button type="submit"
@@ -233,7 +233,7 @@
             </form>
         @endif
 
-        @if ($order->status === 'Preparing' && in_array($role, ['Manager', 'Kitchen Staff']))
+        @if ($order->status === 'Preparing' && in_array($role, ['Manager', 'Kitchen', 'Kitchen Staff']))
             <form action="{{ route('orders.ready', $order) }}" method="POST">
                 @csrf
                 <button type="submit"

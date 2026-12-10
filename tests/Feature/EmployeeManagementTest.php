@@ -171,6 +171,8 @@ class EmployeeManagementTest extends TestCase
                 'first_name' => 'Jamie',
                 'last_name' => 'Cashier',
                 'status' => 'Active',
+                'email' => 'jamie@example.com',
+                'password' => 'password123',
             ])
             ->assertRedirect(route('employees.index'));
 
@@ -191,6 +193,7 @@ class EmployeeManagementTest extends TestCase
                 'first_name' => 'Jamie',
                 'last_name' => 'Santos',
                 'status' => 'Active',
+                'email' => 'jamie@example.com',
             ])
             ->assertRedirect(route('employees.index'));
 
@@ -208,6 +211,7 @@ class EmployeeManagementTest extends TestCase
                 'first_name' => 'Jamie',
                 'last_name' => 'Santos',
                 'status' => 'Inactive',
+                'email' => 'jamie@example.com',
             ])
             ->assertRedirect(route('employees.index'));
 
@@ -222,6 +226,83 @@ class EmployeeManagementTest extends TestCase
         $this->assertModelExists($deactivatedLog);
         $this->assertSame($manager->id, $deactivatedLog->user_id);
         $this->assertSame('Test Manager', $deactivatedLog->actor_name);
+    }
+
+    public function test_manager_cannot_create_an_employee_with_the_admin_role(): void
+    {
+        $manager = $this->createEmployeeUser('Manager', 'Test', 'Manager', 'manager@example.com');
+        $adminRole = Role::create(['role_name' => 'Admin']);
+
+        $this->actingAs($manager)
+            ->from(route('employees.create'))
+            ->post(route('employees.store'), [
+                'role_id' => $adminRole->role_id,
+                'first_name' => 'Unauthorized',
+                'last_name' => 'Admin',
+                'status' => 'Active',
+                'email' => 'unauthorized@example.com',
+                'password' => 'password123',
+            ])
+            ->assertSessionHasErrors('role_id');
+
+        $this->assertDatabaseMissing('employees', [
+            'first_name' => 'Unauthorized',
+            'role_id' => $adminRole->role_id,
+        ]);
+        $this->assertDatabaseMissing('users', ['email' => 'unauthorized@example.com']);
+    }
+
+    public function test_manager_cannot_promote_an_employee_to_the_admin_role(): void
+    {
+        $manager = $this->createEmployeeUser('Manager', 'Test', 'Manager', 'manager@example.com');
+        $cashierRole = Role::create(['role_name' => 'Cashier']);
+        $adminRole = Role::create(['role_name' => 'Admin']);
+        $employee = Employee::create([
+            'role_id' => $cashierRole->role_id,
+            'first_name' => 'Jamie',
+            'last_name' => 'Cashier',
+            'status' => 'Active',
+        ]);
+        User::create([
+            'name' => 'Jamie Cashier',
+            'email' => 'jamie@example.com',
+            'password' => 'password123',
+            'employee_id' => $employee->employee_id,
+        ]);
+
+        $this->actingAs($manager)
+            ->put(route('employees.update', $employee), [
+                'role_id' => $adminRole->role_id,
+                'first_name' => 'Jamie',
+                'last_name' => 'Cashier',
+                'status' => 'Active',
+                'email' => 'jamie@example.com',
+            ])
+            ->assertSessionHasErrors('role_id');
+
+        $this->assertSame($cashierRole->role_id, $employee->fresh()->role_id);
+    }
+
+    public function test_manager_can_create_a_login_for_the_kitchen_role(): void
+    {
+        $manager = $this->createEmployeeUser('Manager', 'Test', 'Manager', 'manager@example.com');
+        $employee = $this->createEmployee('Kitchen', 'Jordan', 'Kitchen');
+
+        $this->actingAs($manager)
+            ->get(route('users.create', ['employee_id' => $employee->employee_id]))
+            ->assertSee('Jordan Kitchen');
+
+        $this->post(route('users.store'), [
+            'employee_id' => $employee->employee_id,
+            'email' => 'jordan@example.com',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])->assertRedirect(route('employees.index'));
+
+        $this->assertDatabaseHas('users', [
+            'employee_id' => $employee->employee_id,
+            'email' => 'jordan@example.com',
+        ]);
     }
 
     private function createEmployeeUser(

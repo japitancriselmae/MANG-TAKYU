@@ -3,12 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
-use App\Models\User;
 use App\Models\Role;
+use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class EmployeeController extends Controller
 {
@@ -20,7 +21,7 @@ class EmployeeController extends Controller
         $role = auth()->user()->employee?->role?->role_name;
 
         // Gi-allow na nato ang Admin ug Manager
-        if (!in_array($role, ['Admin', 'Manager'], true)) {
+        if (! in_array($role, ['Admin', 'Manager'], true)) {
             abort(403, 'Only Admin and Manager can manage employees.');
         }
     }
@@ -28,6 +29,7 @@ class EmployeeController extends Controller
     public function index()
     {
         $employees = Employee::with(['role', 'user'])
+            ->withCount(['orders', 'schedules', 'attendances'])
             ->whereHas('role', fn ($q) => $q->where('role_name', '!=', 'Admin'))
             ->orderBy('employee_id')
             ->get();
@@ -53,7 +55,10 @@ class EmployeeController extends Controller
 
         // Gidungagan nato og email ug password validation
         $validated = $request->validate([
-            'role_id' => ['required', 'exists:roles,role_id'],
+            'role_id' => [
+                'required',
+                Rule::exists('roles', 'role_id')->whereNotIn('role_name', ['Admin', 'Manager']),
+            ],
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'status' => ['required', 'in:Active,Inactive'],
@@ -73,7 +78,7 @@ class EmployeeController extends Controller
             // 2. I-save ang User Account (Automatic na)
             User::create([
                 'employee_id' => $employee->employee_id, // I-link sa employee
-                'name' => $validated['first_name'] . ' ' . $validated['last_name'],
+                'name' => $validated['first_name'].' '.$validated['last_name'],
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
             ]);
@@ -129,12 +134,15 @@ class EmployeeController extends Controller
         }
 
         $validated = $request->validate([
-            'role_id' => ['required', 'exists:roles,role_id'],
+            'role_id' => [
+                'required',
+                Rule::exists('roles', 'role_id')->whereNotIn('role_name', ['Admin', 'Manager']),
+            ],
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'status' => ['required', 'in:Active,Inactive'],
             // Sa update, i-ignore ang kaugalingong email sa user
-            'email' => ['required', 'email', 'unique:users,email,' . $employee->user?->id],
+            'email' => ['required', 'email', 'unique:users,email,'.$employee->user?->id],
             'password' => ['nullable', 'string', 'min:8'], // Optional nalang ang password kung mag-edit
         ]);
 
@@ -144,7 +152,7 @@ class EmployeeController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
             $oldValues = $this->auditValues($employee);
-            
+
             // 1. I-update ang Employee
             $employee->update([
                 'role_id' => $validated['role_id'],
@@ -152,15 +160,15 @@ class EmployeeController extends Controller
                 'last_name' => $validated['last_name'],
                 'status' => $validated['status'],
             ]);
-            
+
             // 2. I-update ang User Account
             if ($user = $employee->user) {
                 $userData = [
-                    'name' => $validated['first_name'] . ' ' . $validated['last_name'],
+                    'name' => $validated['first_name'].' '.$validated['last_name'],
                     'email' => $validated['email'],
                 ];
                 // Kung naay gi-type nga bag-ong password, ilisi
-                if (!empty($validated['password'])) {
+                if (! empty($validated['password'])) {
                     $userData['password'] = Hash::make($validated['password']);
                 }
                 $user->update($userData);
@@ -206,7 +214,7 @@ class EmployeeController extends Controller
 
         if (
             $employee->user()->exists()
-            && ! in_array($roleName, ['Cashier', 'Kitchen'], true)
+            && ! in_array($roleName, ['Cashier', 'Kitchen', 'Kitchen Staff'], true)
         ) {
             return back()->withErrors([
                 'employee' => 'You are not authorized to delete this employee account.',

@@ -36,6 +36,8 @@ sed -i "s/<VirtualHost \*:80>/<VirtualHost *:${port}>/" /etc/apache2/sites-avail
 php artisan migrate --force
 php artisan mang-takyu:bootstrap-manager
 
+chown -R www-data:www-data storage/app
+
 if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
     chown -R www-data:www-data database
 fi

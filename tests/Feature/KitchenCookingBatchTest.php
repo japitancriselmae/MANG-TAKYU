@@ -23,7 +23,7 @@ class KitchenCookingBatchTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2026-10-13 16:00:00'));
         $cashier = $this->createUser('Cashier');
-        $kitchenStaff = $this->createUser('Kitchen Staff');
+        $kitchenStaff = $this->createUser('Kitchen');
         $order = $this->createPendingOrder($cashier);
         CookingBatch::create([
             'employee_id' => $kitchenStaff->employee_id,

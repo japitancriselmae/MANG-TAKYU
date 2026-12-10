@@ -12,7 +12,7 @@
     // Which roles can this user manage?
     $manageable = match ($authRole) {
         'Admin'   => ['Manager'],
-        'Manager' => ['Cashier', 'Kitchen Staff'],
+        'Manager' => ['Cashier', 'Kitchen', 'Kitchen Staff'],
         default   => [],
     };
 
@@ -43,7 +43,7 @@
         <strong>You are an Admin.</strong> You can create, edit, and delete <strong>Manager</strong> accounts.
         Staff accounts are managed by their Manager.
     @elseif ($authRole === 'Manager')
-        <strong>You are a Manager.</strong> You can create, edit, and delete <strong>Staff</strong> accounts (Cashier, Kitchen Staff).
+        <strong>You are a Manager.</strong> You can create, edit, and delete <strong>Staff</strong> accounts (Cashier and Kitchen).
     @endif
 </div>
 
@@ -68,6 +68,7 @@
                             $roleColors = [
                                 'Manager'       => 'bg-[#E31E24]/10 text-[#E31E24]',
                                 'Cashier'       => 'bg-blue-100 text-blue-700',
+                                'Kitchen'       => 'bg-amber-100 text-amber-700',
                                 'Kitchen Staff' => 'bg-amber-100 text-amber-700',
                             ];
                             $rc = $roleColors[$rn] ?? 'bg-slate-100 text-slate-700';

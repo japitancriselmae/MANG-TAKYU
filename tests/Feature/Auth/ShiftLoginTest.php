@@ -80,7 +80,7 @@ class ShiftLoginTest extends TestCase
     public function test_staff_login_is_rejected_without_an_active_shift_today(): void
     {
         $this->travelTo(Carbon::parse('2026-10-13 09:00:00'));
-        $user = $this->createEmployeeUser('Kitchen Staff');
+        $user = $this->createEmployeeUser('Kitchen');
 
         $response = $this->from('/login')->post('/login', [
             'email' => $user->email,

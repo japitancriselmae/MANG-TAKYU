@@ -15,7 +15,7 @@ class UserController extends Controller
     /**
      * Which roles can the CURRENT user create/edit accounts for?
      *   Admin   → Manager only
-     *   Manager → Cashier, Kitchen Staff only
+     *   Manager → Cashier and Kitchen staff only
      */
     private function allowedRoles(): array
     {
@@ -23,7 +23,7 @@ class UserController extends Controller
 
         return match ($role) {
             'Admin' => ['Manager'],
-            'Manager' => ['Cashier', 'Kitchen Staff'],
+            'Manager' => ['Cashier', 'Kitchen', 'Kitchen Staff'],
             default => [],
         };
     }

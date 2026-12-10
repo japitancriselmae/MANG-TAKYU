@@ -52,6 +52,16 @@
                             @php
                                 $roleName = $employee->role->role_name ?? '';
                                 $isAdmin  = $roleName === 'Admin';
+                                $isSelf = $employee->employee_id === auth()->user()->employee_id;
+                                $manageableRoles = $authRole === 'Admin'
+                                    ? ['Manager']
+                                    : ['Cashier', 'Kitchen', 'Kitchen Staff'];
+                                $canCreateLogin = ! $employee->user && in_array($roleName, $manageableRoles, true);
+                                $canDeleteEmployee = ! $isSelf
+                                    && in_array($roleName, ['Cashier', 'Kitchen', 'Kitchen Staff'], true)
+                                    && $employee->orders_count === 0
+                                    && $employee->schedules_count === 0
+                                    && $employee->attendances_count === 0;
                             @endphp
                             <tr class="hover:bg-slate-50 transition">
                                 <td class="px-6 py-4 font-mono text-xs text-slate-500">
@@ -113,6 +123,23 @@
                                                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-100 text-blue-700 hover:bg-blue-200 transition">
                                                 Edit
                                             </a>
+                                        @endif
+                                        @if ($canCreateLogin)
+                                            <a href="{{ route('users.create', ['employee_id' => $employee->employee_id]) }}"
+                                               class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition">
+                                                Create login
+                                            </a>
+                                        @endif
+                                        @if ($canDeleteEmployee)
+                                            <form method="POST" action="{{ route('employees.destroy', $employee) }}">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        onclick="return confirm('Delete this employee and their login account?')"
+                                                        class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-100 text-red-700 hover:bg-red-200 transition">
+                                                    Delete
+                                                </button>
+                                            </form>
                                         @endif
                                     </div>
                                 </td>

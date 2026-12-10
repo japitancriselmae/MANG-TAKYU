@@ -33,7 +33,7 @@ class BootstrapManagerTest extends TestCase
         $this->assertSame('Active', $user->employee->status);
         $this->assertTrue(Hash::check('a-strong-password-123', $user->password));
         $this->assertDatabaseHas('roles', ['role_name' => 'Cashier']);
-        $this->assertDatabaseHas('roles', ['role_name' => 'Kitchen Staff']);
+        $this->assertDatabaseHas('roles', ['role_name' => 'Kitchen']);
     }
 
     public function test_missing_credentials_skip_manager_creation(): void
@@ -49,7 +49,7 @@ class BootstrapManagerTest extends TestCase
             ->expectsOutputToContain('Initial Manager credentials are not configured')
             ->assertSuccessful();
 
-        $this->assertDatabaseCount('roles', 3);
+        $this->assertDatabaseCount('roles', 4);
         $this->assertDatabaseCount('employees', 0);
         $this->assertDatabaseCount('users', 0);
     }
@@ -67,7 +67,7 @@ class BootstrapManagerTest extends TestCase
             ->expectsOutputToContain('The password field must be at least 16 characters.')
             ->assertFailed();
 
-        $this->assertDatabaseCount('roles', 3);
+        $this->assertDatabaseCount('roles', 4);
         $this->assertDatabaseCount('employees', 0);
         $this->assertDatabaseCount('users', 0);
     }

@@ -22,7 +22,7 @@
                        class="w-full px-4 py-3 border border-slate-200 rounded-xl
                               focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
                 <p class="text-xs text-slate-500 mt-2">
-                    Common roles: Manager, Cashier, Kitchen Staff
+                    Common roles: Manager, Cashier, Kitchen
                 </p>
             </div>
 

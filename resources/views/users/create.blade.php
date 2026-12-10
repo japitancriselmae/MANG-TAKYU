@@ -17,7 +17,7 @@
             @if ($authRole === 'Admin')
                 <strong>You are an Admin.</strong> You can create <strong>Manager</strong> accounts only.
             @elseif ($authRole === 'Manager')
-                <strong>You are a Manager.</strong> You can create <strong>Staff</strong> accounts only (Cashier, Kitchen Staff).
+                <strong>You are a Manager.</strong> You can create <strong>Staff</strong> accounts only (Cashier and Kitchen).
             @endif
         </div>
 
@@ -31,7 +31,7 @@
                             @if ($authRole === 'Admin')
                                 No Managers without accounts yet. Add a Manager employee first, then create their login.
                             @else
-                                No Cashier or Kitchen Staff without accounts yet. Add them as Employees first.
+                                No Cashier or Kitchen employees without accounts yet. Add them as Employees first.
                             @endif
                         </p>
                     @if ($authRole === 'Admin')

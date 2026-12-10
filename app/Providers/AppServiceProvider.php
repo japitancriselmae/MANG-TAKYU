@@ -35,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
             $kitchenBatchNotifications = collect();
             $kitchenBatchNotificationCount = 0;
 
-            if ($employee && in_array($roleName, ['Cashier', 'Kitchen Staff'], true)) {
+            if ($employee && in_array($roleName, ['Cashier', 'Kitchen', 'Kitchen Staff'], true)) {
                 $attendanceProofDue = Attendance::query()
                     ->where('employee_id', $employee->employee_id)
                     ->whereDate('date', '>=', today()->copy()->subDay()->toDateString())

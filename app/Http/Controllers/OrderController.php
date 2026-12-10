@@ -28,15 +28,9 @@ class OrderController extends Controller
         $user = auth()->user();
         $role = $user->employee?->role?->role_name;
         $filter = request()->query('filter');
-        $filter = in_array($filter, ['pending', 'fresh-chicken'], true)
-            ? $filter
-            : 'all';
+        $filter = in_array($filter, ['pending', 'fresh-chicken'], true) ? $filter : 'all';
 
-        $query = Order::with([
-            'employee',
-            'orderItems.product',
-            'payments',
-        ])
+        $query = Order::with(['employee', 'orderItems.product', 'payments'])
             ->orderByDesc('order_date')
             ->orderByDesc('order_id');
 
@@ -67,10 +61,7 @@ class OrderController extends Controller
 
     public function create()
     {
-        $products = Product::where('status', 'Active')
-            ->orderBy('product_name')
-            ->get();
-
+        $products = Product::where('status', 'Active')->orderBy('product_name')->get();
         $chickenBatches = CookingBatch::query()
             ->where('food_type', 'chicken')
             ->where('status', 'cooking')
@@ -84,44 +75,13 @@ class OrderController extends Controller
     public function store(Request $request, ActivityLogger $activityLogger)
     {
         $validated = $request->validate([
-            'order_type' => [
-                'required',
-                'in:Dine-in,Take-out',
-            ],
-
-            'is_fresh_chicken' => [
-                'nullable',
-                'boolean',
-            ],
-
-            'items' => [
-                'required',
-                'array',
-                'min:1',
-            ],
-
-            'items.*.product_id' => [
-                'required',
-                'exists:products,product_id',
-            ],
-
-            'items.*.quantity' => [
-                'required',
-                'integer',
-                'min:1',
-            ],
-
-            'payment_method' => [
-                'required',
-                'in:Cash,GCash',
-            ],
-
-            'amount_paid' => [
-                'required',
-                'numeric',
-                'min:0',
-            ],
-
+            'order_type' => ['required', 'in:Dine-in,Take-out'],
+            'is_fresh_chicken' => ['nullable', 'boolean'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => ['required', 'exists:products,product_id'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'payment_method' => ['required', 'in:Cash,GCash'],
+            'amount_paid' => ['required', 'numeric', 'min:0'],
             'gcash_proof' => [
                 'required_if:payment_method,GCash',
                 'image',
@@ -135,29 +95,14 @@ class OrderController extends Controller
         $paymentMethod = $validated['payment_method'];
 
         if (! $employeeId) {
-            return back()
-                ->withErrors([
-                    'order' => 'Your account is not linked to an employee.',
-                ])
-                ->withInput();
+            return back()->withErrors(['order' => 'Your account is not linked to an employee.'])->withInput();
         }
 
-        $isFreshChicken =
-            $request->boolean('is_fresh_chicken');
-
+        $isFreshChicken = $request->boolean('is_fresh_chicken');
         $proofPath = null;
 
         try {
-            $order = DB::transaction(function () use (
-                $validated,
-                $employeeId,
-                $isFreshChicken,
-                $amountPaid,
-                $paymentMethod,
-                $request,
-                $activityLogger,
-                &$proofPath,
-            ) {
+            $order = DB::transaction(function () use ($validated, $employeeId, $isFreshChicken, $amountPaid, $paymentMethod, $request, $activityLogger, &$proofPath) {
                 $order = Order::create([
                     'employee_id' => $employeeId,
                     'order_date' => now(),
@@ -194,48 +139,29 @@ class OrderController extends Controller
                 }
 
                 if ($amountPaid < $totalAmount) {
-                    throw ValidationException::withMessages([
-                        'amount_paid' => 'Payment is insufficient. Order total is ₱'.number_format($totalAmount, 2).'.',
-                    ]);
+                    throw ValidationException::withMessages(['amount_paid' => 'Payment is insufficient. Order total is ₱'.number_format($totalAmount, 2).'.']);
                 }
 
-                if (
-                    $paymentMethod === 'GCash'
-                    && round($amountPaid * 100) !== round($totalAmount * 100)
-                ) {
-                    throw ValidationException::withMessages([
-                        'amount_paid' => 'GCash payment must match the order total exactly.',
-                    ]);
+                if ($paymentMethod === 'GCash' && round($amountPaid * 100) !== round($totalAmount * 100)) {
+                    throw ValidationException::withMessages(['amount_paid' => 'GCash payment must match the order total exactly.']);
                 }
 
-                $order->update([
-                    'total_amount' => $totalAmount,
-                ]);
+                $order->update(['total_amount' => $totalAmount]);
 
                 $inventoryError = $this->deductOrderIngredients($order, $activityLogger);
-
                 if ($inventoryError !== null) {
-                    throw ValidationException::withMessages([
-                        'order' => $inventoryError,
-                    ]);
+                    throw ValidationException::withMessages(['order' => $inventoryError]);
                 }
 
-                $hasReadyChickenBatch = $isFreshChicken
-                    && CookingBatch::query()
-                        ->where('food_type', 'chicken')
-                        ->where('status', 'ready')
-                        ->exists();
+                $hasReadyChickenBatch = $isFreshChicken && CookingBatch::query()->where('food_type', 'chicken')->where('status', 'ready')->exists();
 
                 $order->update([
-                    'status' => ! $isFreshChicken
-                        ? 'Completed'
-                        : ($hasReadyChickenBatch ? 'Ready' : 'Pending'),
+                    'status' => ! $isFreshChicken ? 'Completed' : ($hasReadyChickenBatch ? 'Ready' : 'Pending'),
                     'ready_at' => $hasReadyChickenBatch ? now() : null,
                 ]);
 
                 if ($paymentMethod === 'GCash') {
                     $proofPath = $request->file('gcash_proof')?->store('gcash-proofs', 'local');
-
                     if (! $proofPath) {
                         throw new RuntimeException('The GCash payment proof could not be saved.');
                     }
@@ -250,40 +176,11 @@ class OrderController extends Controller
                     'gcash_proof_path' => $proofPath,
                 ]);
 
-                $activityLogger->record(
-                    action: 'payment.recorded',
-                    module: 'transactions',
-                    description: 'Payment recorded for order #'.$order->order_id.'.',
-                    subject: $payment,
-                    newValues: [
-                        'order_id' => $order->order_id,
-                        'payment_method' => $payment->payment_method,
-                    ],
-                );
-
-                $activityLogger->record(
-                    action: 'order.created',
-                    module: 'orders',
-                    description: 'Order created.',
-                    subject: $order,
-                    newValues: [
-                        'order_type' => $order->order_type,
-                        'is_fresh_chicken' => (bool) $order->is_fresh_chicken,
-                        'total_amount' => (string) $order->total_amount,
-                        'status' => $order->status,
-                        'item_count' => count($validated['items']),
-                    ],
-                );
+                $activityLogger->record(action: 'payment.recorded', module: 'transactions', description: 'Payment recorded for order #'.$order->order_id.'.', subject: $payment, newValues: ['order_id' => $order->order_id, 'payment_method' => $payment->payment_method]);
+                $activityLogger->record(action: 'order.created', module: 'orders', description: 'Order created.', subject: $order, newValues: ['order_type' => $order->order_type, 'is_fresh_chicken' => (bool) $order->is_fresh_chicken, 'total_amount' => (string) $order->total_amount, 'status' => $order->status, 'item_count' => count($validated['items'])]);
 
                 if ($order->status === 'Completed') {
-                    $activityLogger->record(
-                        action: 'order.completed',
-                        module: 'orders',
-                        description: 'Order completed during checkout.',
-                        subject: $order,
-                        oldValues: ['status' => 'Pending'],
-                        newValues: ['status' => 'Completed'],
-                    );
+                    $activityLogger->record(action: 'order.completed', module: 'orders', description: 'Order completed during checkout.', subject: $order, oldValues: ['status' => 'Pending'], newValues: ['status' => 'Completed']);
                 }
 
                 return $order;
@@ -292,69 +189,30 @@ class OrderController extends Controller
             if ($proofPath) {
                 Storage::disk('local')->delete($proofPath);
             }
-
             throw $exception;
         }
 
-        return redirect()
-            ->route('orders.completed', $order)
-            ->with('success', 'Order confirmed and payment recorded successfully.');
+        return redirect()->route('orders.completed', $order)->with('success', 'Order confirmed and payment recorded successfully.');
     }
 
     public function completed(Order $order)
     {
         $this->authorizeOrder($order);
+        abort_unless($order->payments()->exists(), 403, 'Only paid orders can show a completion receipt.');
 
-        abort_unless(
-            $order->payments()->exists(),
-            403,
-            'Only paid orders can show a completion receipt.'
-        );
+        $order->load(['employee', 'orderItems.product', 'payments']);
+        $chickenBatches = $order->is_fresh_chicken ? CookingBatch::query()->where('food_type', 'chicken')->where('status', 'cooking')->orderByDesc('started_at')->orderByDesc('id')->get() : collect();
 
-        $order->load([
-            'employee',
-            'orderItems.product',
-            'payments',
-        ]);
-
-        $chickenBatches = $order->is_fresh_chicken
-            ? CookingBatch::query()
-                ->where('food_type', 'chicken')
-                ->where('status', 'cooking')
-                ->orderByDesc('started_at')
-                ->orderByDesc('id')
-                ->get()
-            : collect();
-
-        return view(
-            'orders.completed',
-            compact('order', 'chickenBatches')
-        );
+        return view('orders.completed', compact('order', 'chickenBatches'));
     }
 
     public function show(Order $order)
     {
         $this->authorizeOrder($order);
+        $order->load(['employee', 'orderItems.product.productIngredients.ingredient', 'payments']);
+        $chickenBatches = $order->is_fresh_chicken ? CookingBatch::query()->where('food_type', 'chicken')->where('status', 'cooking')->orderByDesc('started_at')->orderByDesc('id')->get() : collect();
 
-        $order->load([
-            'employee',
-            'orderItems.product.productIngredients.ingredient',
-            'payments',
-        ]);
-
-        $chickenBatches = $order->is_fresh_chicken
-            ? CookingBatch::query()
-                ->where('food_type', 'chicken')
-                ->where('status', 'cooking')
-                ->orderByDesc('started_at')
-                ->orderByDesc('id')
-                ->get()
-            : collect();
-
-        return view(
-            'orders.show',
-            compact('order', 'chickenBatches')
-        );
+        return view('orders.show', compact('order', 'chickenBatches'));
     }
 
     public function edit(Order $order)
@@ -362,227 +220,98 @@ class OrderController extends Controller
         $this->authorizeOrder($order);
 
         if ($order->status === 'Completed') {
-            return back()
-                ->withErrors([
-                    'order' => 'Completed orders can no longer be edited.',
-                ]);
+            return back()->withErrors(['order' => 'Completed orders can no longer be edited.']);
         }
 
-        $products = Product::where(
-            'status',
-            'Active'
-        )
-            ->with(
-                'productIngredients.ingredient'
-            )
-            ->orderBy('product_name')
-            ->get();
+        $products = Product::where('status', 'Active')->with('productIngredients.ingredient')->orderBy('product_name')->get();
+        $order->load(['orderItems.product', 'payments']);
 
-        $order->load([
-            'orderItems.product',
-            'payments',
-        ]);
-
-        return view(
-            'orders.edit',
-            compact(
-                'order',
-                'products'
-            )
-        );
+        return view('orders.edit', compact('order', 'products'));
     }
 
-    public function update(
-        Request $request,
-        Order $order,
-        ActivityLogger $activityLogger,
-    ) {
+    public function update(Request $request, Order $order, ActivityLogger $activityLogger)
+    {
         $this->authorizeOrder($order);
 
         if ($order->status === 'Completed') {
-            return back()
-                ->withErrors([
-                    'order' => 'Completed orders can no longer be edited.',
-                ]);
+            return back()->withErrors(['order' => 'Completed orders can no longer be edited.']);
         }
 
         $validated = $request->validate([
-            'order_type' => [
-                'required',
-                'in:Dine-in,Take-out',
-            ],
-
-            'is_fresh_chicken' => [
-                'nullable',
-                'in:0,1',
-            ],
-
-            'items' => [
-                'required',
-                'array',
-            ],
-
-            'items.*.quantity' => [
-                'required',
-                'integer',
-                'min:0',
-            ],
-
-            'additional_amount_paid' => [
-                'nullable',
-                'numeric',
-                'min:0',
-            ],
-
-            'additional_payment_method' => [
-                'nullable',
-                'in:Cash,GCash',
-            ],
+            'order_type' => ['required', 'in:Dine-in,Take-out'],
+            'is_fresh_chicken' => ['nullable', 'in:0,1'],
+            'items' => ['required', 'array'],
+            'items.*.quantity' => ['required', 'integer', 'min:0'],
+            'additional_amount_paid' => ['nullable', 'numeric', 'min:0'],
+            'additional_payment_method' => ['nullable', 'in:Cash,GCash'],
         ]);
 
         $selectedItems = [];
-
-        foreach (
-            $validated['items'] as $productId => $item
-        ) {
+        foreach ($validated['items'] as $productId => $item) {
             $quantity = (int) $item['quantity'];
-
             if ($quantity > 0) {
-                $selectedItems[] = [
-                    'product_id' => (int) $productId,
-                    'quantity' => $quantity,
-                ];
+                $selectedItems[] = ['product_id' => (int) $productId, 'quantity' => $quantity];
             }
         }
 
         if (count($selectedItems) === 0) {
-            return back()
-                ->withErrors([
-                    'items' => 'Please select at least one product.',
-                ])
-                ->withInput();
+            return back()->withErrors(['items' => 'Please select at least one product.'])->withInput();
         }
 
-        $isFreshChicken =
-            $validated['is_fresh_chicken'] === '1'
-            || $validated['is_fresh_chicken'] === 1;
-
+        $isFreshChicken = $validated['is_fresh_chicken'] === '1' || $validated['is_fresh_chicken'] === 1;
         $previousTotal = (float) $order->total_amount;
         $oldValues = $this->auditValues($order);
         $additionalAmountPaid = (float) ($validated['additional_amount_paid'] ?? 0);
         $additionalPaymentMethod = $validated['additional_payment_method'] ?? null;
 
-        $selectedProducts = Product::query()
-            ->whereIn('product_id', array_column($selectedItems, 'product_id'))
-            ->where('status', 'Active')
-            ->get()
-            ->keyBy('product_id');
-
+        $selectedProducts = Product::query()->whereIn('product_id', array_column($selectedItems, 'product_id'))->where('status', 'Active')->get()->keyBy('product_id');
         $newTotal = 0.0;
 
         foreach ($selectedItems as $item) {
             $product = $selectedProducts->get($item['product_id']);
-
             if (! $product) {
-                return back()
-                    ->withErrors([
-                        'order' => 'One of the products in this order no longer exists.',
-                    ])
-                    ->withInput();
+                return back()->withErrors(['order' => 'One of the products in this order no longer exists.'])->withInput();
             }
-
             $newTotal += (float) $product->price * (int) $item['quantity'];
         }
 
         $balanceDue = $newTotal - $previousTotal;
-
         if ($balanceDue > 0) {
             if ($additionalAmountPaid <= 0 || $additionalPaymentMethod === null) {
-                return back()
-                    ->withErrors([
-                        'order' => 'The order total increased by ₱'.number_format($balanceDue, 2)
-                            .'. Record the additional payment before saving.',
-                    ])
-                    ->withInput();
+                return back()->withErrors(['order' => 'The order total increased by ₱'.number_format($balanceDue, 2).'. Record the additional payment before saving.'])->withInput();
             }
-
             if (round($additionalAmountPaid * 100) < round($balanceDue * 100)) {
-                return back()
-                    ->withErrors([
-                        'order' => 'The additional payment of ₱'.number_format($additionalAmountPaid, 2)
-                            .' is less than the ₱'.number_format($balanceDue, 2).' still owed.',
-                    ])
-                    ->withInput();
+                return back()->withErrors(['order' => 'The additional payment of ₱'.number_format($additionalAmountPaid, 2).' is less than the ₱'.number_format($balanceDue, 2).' still owed.'])->withInput();
             }
         }
 
-        $updateError = DB::transaction(function () use (
-            $selectedItems,
-            $validated,
-            $order,
-            $isFreshChicken,
-            $previousTotal,
-            $additionalAmountPaid,
-            $additionalPaymentMethod,
-            $oldValues,
-            $activityLogger,
-        ) {
+        $updateError = DB::transaction(function () use ($selectedItems, $validated, $order, $isFreshChicken, $previousTotal, $additionalAmountPaid, $additionalPaymentMethod, $oldValues, $activityLogger) {
             $reconcileError = $this->reconcileOrderIngredients($order, $selectedItems, $activityLogger);
-
             if ($reconcileError !== null) {
                 return $reconcileError;
             }
 
             $order->orderItems()->delete();
-
             $totalAmount = 0;
 
-            foreach (
-                $selectedItems as $item
-            ) {
-                $product = Product::where(
-                    'product_id',
-                    $item['product_id']
-                )
-                    ->where(
-                        'status',
-                        'Active'
-                    )
-                    ->firstOrFail();
-
-                $quantity =
-                    (int) $item['quantity'];
-
-                $unitPrice =
-                    (float) $product->price;
-
-                $subtotal =
-                    $unitPrice * $quantity;
+            foreach ($selectedItems as $item) {
+                $product = Product::where('product_id', $item['product_id'])->where('status', 'Active')->firstOrFail();
+                $quantity = (int) $item['quantity'];
+                $unitPrice = (float) $product->price;
+                $subtotal = $unitPrice * $quantity;
 
                 OrderItem::create([
                     'order_id' => $order->order_id,
-
                     'product_id' => $product->product_id,
-
                     'quantity' => $quantity,
-
                     'unit_price' => $unitPrice,
-
                     'subtotal' => $subtotal,
                 ]);
-
                 $totalAmount += $subtotal;
             }
 
             $balanceDue = $totalAmount - $previousTotal;
-
-            $order->update([
-                'order_type' => $validated['order_type'],
-
-                'is_fresh_chicken' => $isFreshChicken,
-
-                'total_amount' => $totalAmount,
-            ]);
+            $order->update(['order_type' => $validated['order_type'], 'is_fresh_chicken' => $isFreshChicken, 'total_amount' => $totalAmount]);
 
             if ($balanceDue > 0) {
                 $payment = Payment::create([
@@ -592,48 +321,18 @@ class OrderController extends Controller
                     'change_amount' => max(0, $additionalAmountPaid - $balanceDue),
                     'payment_date' => now(),
                 ]);
-
-                $activityLogger->record(
-                    action: 'payment.recorded',
-                    module: 'transactions',
-                    description: 'Additional payment recorded for order #'.$order->order_id.'.',
-                    subject: $payment,
-                    newValues: [
-                        'order_id' => $order->order_id,
-                        'payment_method' => $payment->payment_method,
-                    ],
-                );
+                $activityLogger->record(action: 'payment.recorded', module: 'transactions', description: 'Additional payment recorded for order #'.$order->order_id.'.', subject: $payment, newValues: ['order_id' => $order->order_id, 'payment_method' => $payment->payment_method]);
             }
 
-            $activityLogger->record(
-                action: 'order.updated',
-                module: 'orders',
-                description: 'Order information updated.',
-                subject: $order,
-                oldValues: $oldValues,
-                newValues: $this->auditValues($order),
-            );
-
+            $activityLogger->record(action: 'order.updated', module: 'orders', description: 'Order information updated.', subject: $order, oldValues: $oldValues, newValues: $this->auditValues($order));
             return null;
         });
 
         if ($updateError !== null) {
-            return back()
-                ->withErrors([
-                    'order' => $updateError,
-                ])
-                ->withInput();
+            return back()->withErrors(['order' => $updateError])->withInput();
         }
 
-        return redirect()
-            ->route(
-                'orders.show',
-                $order
-            )
-            ->with(
-                'success',
-                'Order updated successfully.'
-            );
+        return redirect()->route('orders.show', $order)->with('success', 'Order updated successfully.');
     }
 
     public function destroy(Order $order, ActivityLogger $activityLogger)
@@ -641,39 +340,20 @@ class OrderController extends Controller
         $this->authorizeOrder($order);
 
         if ($order->status !== 'Pending') {
-            return back()
-                ->withErrors([
-                    'order' => 'Only pending orders can be deleted.',
-                ]);
+            return back()->withErrors(['order' => 'Only pending orders can be deleted.']);
         }
 
         if ($order->payments()->exists()) {
-            return back()
-                ->withErrors([
-                    'order' => 'This order cannot be deleted because it already has a payment.',
-                ]);
+            return back()->withErrors(['order' => 'This order cannot be deleted because it already has a payment.']);
         }
 
         DB::transaction(function () use ($order, $activityLogger): void {
             $oldValues = $this->auditValues($order);
             $order->delete();
-
-            $activityLogger->record(
-                action: 'order.cancelled',
-                module: 'orders',
-                description: 'Pending order cancelled.',
-                subject: $order,
-                oldValues: $oldValues,
-                newValues: ['status' => 'Cancelled'],
-            );
+            $activityLogger->record(action: 'order.cancelled', module: 'orders', description: 'Pending order cancelled.', subject: $order, oldValues: $oldValues, newValues: ['status' => 'Cancelled']);
         });
 
-        return redirect()
-            ->route('orders.index')
-            ->with(
-                'success',
-                'Order deleted successfully.'
-            );
+        return redirect()->route('orders.index')->with('success', 'Order deleted successfully.');
     }
 
     public function confirm(Order $order, ActivityLogger $activityLogger)
@@ -681,57 +361,28 @@ class OrderController extends Controller
         $this->authorizeOrder($order);
 
         if ($order->status !== 'Pending') {
-            return back()
-                ->withErrors([
-                    'order' => 'Only pending orders can be confirmed.',
-                ]);
+            return back()->withErrors(['order' => 'Only pending orders can be confirmed.']);
         }
 
         if ($order->payments()->exists()) {
-            return back()
-                ->withErrors([
-                    'order' => 'This order has already been paid and cannot be confirmed again.',
-                ]);
+            return back()->withErrors(['order' => 'This order has already been paid and cannot be confirmed again.']);
         }
 
         $confirmationError = DB::transaction(function () use ($order, $activityLogger): ?string {
             $confirmationError = $this->deductOrderIngredients($order, $activityLogger);
 
             if ($confirmationError === null) {
-                $order->update([
-                    'status' => 'Confirmed',
-                    'ready_at' => null,
-                ]);
-
-                $activityLogger->record(
-                    action: 'order.confirmed',
-                    module: 'orders',
-                    description: 'Order confirmed.',
-                    subject: $order,
-                    oldValues: ['status' => 'Pending'],
-                    newValues: ['status' => 'Confirmed'],
-                );
+                $order->update(['status' => 'Confirmed', 'ready_at' => null]);
+                $activityLogger->record(action: 'order.confirmed', module: 'orders', description: 'Order confirmed.', subject: $order, oldValues: ['status' => 'Pending'], newValues: ['status' => 'Confirmed']);
             }
-
             return $confirmationError;
         });
 
         if ($confirmationError) {
-            return back()
-                ->withErrors([
-                    'order' => $confirmationError,
-                ]);
+            return back()->withErrors(['order' => $confirmationError]);
         }
 
-        return redirect()
-            ->route(
-                'orders.show',
-                $order
-            )
-            ->with(
-                'success',
-                'Order confirmed and ingredients deducted from inventory.'
-            );
+        return redirect()->route('orders.show', $order)->with('success', 'Order confirmed and ingredients deducted from inventory.');
     }
 
     public function preparing(Order $order, ActivityLogger $activityLogger)
@@ -739,32 +390,15 @@ class OrderController extends Controller
         $this->authorizeKitchenAction();
 
         if ($order->status !== 'Confirmed') {
-            return back()
-                ->withErrors([
-                    'order' => 'Only confirmed orders can be marked as preparing.',
-                ]);
+            return back()->withErrors(['order' => 'Only confirmed orders can be marked as preparing.']);
         }
 
         DB::transaction(function () use ($order, $activityLogger): void {
-            $order->update([
-                'status' => 'Preparing',
-            ]);
-
-            $activityLogger->record(
-                action: 'order.preparing',
-                module: 'orders',
-                description: 'Order marked as preparing.',
-                subject: $order,
-                oldValues: ['status' => 'Confirmed'],
-                newValues: ['status' => 'Preparing'],
-            );
+            $order->update(['status' => 'Preparing']);
+            $activityLogger->record(action: 'order.preparing', module: 'orders', description: 'Order marked as preparing.', subject: $order, oldValues: ['status' => 'Confirmed'], newValues: ['status' => 'Preparing']);
         });
 
-        return back()
-            ->with(
-                'success',
-                'Order marked as preparing.'
-            );
+        return back()->with('success', 'Order marked as preparing.');
     }
 
     public function ready(Order $order, ActivityLogger $activityLogger)
@@ -772,33 +406,15 @@ class OrderController extends Controller
         $this->authorizeKitchenAction();
 
         if ($order->status !== 'Preparing') {
-            return back()
-                ->withErrors([
-                    'order' => 'Only preparing orders can be marked as ready.',
-                ]);
+            return back()->withErrors(['order' => 'Only preparing orders can be marked as ready.']);
         }
 
         DB::transaction(function () use ($order, $activityLogger): void {
-            $order->update([
-                'status' => 'Ready',
-                'ready_at' => now(),
-            ]);
-
-            $activityLogger->record(
-                action: 'order.ready',
-                module: 'orders',
-                description: 'Order marked as ready.',
-                subject: $order,
-                oldValues: ['status' => 'Preparing'],
-                newValues: ['status' => 'Ready'],
-            );
+            $order->update(['status' => 'Ready', 'ready_at' => now()]);
+            $activityLogger->record(action: 'order.ready', module: 'orders', description: 'Order marked as ready.', subject: $order, oldValues: ['status' => 'Preparing'], newValues: ['status' => 'Ready']);
         });
 
-        return back()
-            ->with(
-                'success',
-                'Order marked as ready.'
-            );
+        return back()->with('success', 'Order marked as ready.');
     }
 
     public function startCookingBatch(Request $request): RedirectResponse
@@ -825,72 +441,41 @@ class OrderController extends Controller
             }
         });
 
-        return redirect()
-            ->route('kitchen.index')
-            ->with('success', ucfirst($validated['food_type']).' batch timer started.');
+        return redirect()->route('kitchen.index')->with('success', ucfirst($validated['food_type']).' batch timer started.');
     }
 
-    public function markCookingBatchReady(
-        CookingBatch $batch,
-        ActivityLogger $activityLogger,
-    ): RedirectResponse {
+    public function markCookingBatchReady(CookingBatch $batch, ActivityLogger $activityLogger): RedirectResponse
+    {
         $this->authorizeKitchenAction();
 
         DB::transaction(function () use ($batch, $activityLogger): void {
-            $batch = CookingBatch::query()
-                ->lockForUpdate()
-                ->findOrFail($batch->getKey());
+            $batch = CookingBatch::query()->lockForUpdate()->findOrFail($batch->getKey());
 
             if ($batch->status !== 'cooking') {
-                throw ValidationException::withMessages([
-                    'batch' => 'This cooking batch has already been marked ready.',
-                ]);
+                throw ValidationException::withMessages(['batch' => 'This cooking batch has already been marked ready.']);
             }
 
-            $readyAt = $batch->started_at->copy()
-                ->addMinutes($batch->duration_minutes);
+            $readyAt = $batch->started_at->copy()->addMinutes($batch->duration_minutes);
 
             if (now()->lt($readyAt)) {
-                throw ValidationException::withMessages([
-                    'batch' => 'The batch timer must finish before the batch can be marked ready.',
-                ]);
+                throw ValidationException::withMessages(['batch' => 'The batch timer must finish before the batch can be marked ready.']);
             }
 
-            $batch->update([
-                'status' => 'ready',
-                'ready_at' => now(),
-            ]);
+            $batch->update(['status' => 'ready', 'ready_at' => now()]);
 
             if ($batch->food_type === 'chicken') {
-                $waitingOrders = Order::query()
-                    ->where('is_fresh_chicken', true)
-                    ->where('status', 'Pending')
-                    ->whereHas('payments')
-                    ->get();
+                $waitingOrders = Order::query()->where('is_fresh_chicken', true)->where('status', 'Pending')->whereHas('payments')->get();
 
                 foreach ($waitingOrders as $waitingOrder) {
-                    $waitingOrder->update([
-                        'status' => 'Ready',
-                        'ready_at' => now(),
-                    ]);
-
-                    $activityLogger->record(
-                        action: 'order.ready',
-                        module: 'orders',
-                        description: 'Fresh chicken order marked as ready.',
-                        subject: $waitingOrder,
-                        oldValues: ['status' => 'Pending'],
-                        newValues: ['status' => 'Ready'],
-                    );
+                    $waitingOrder->update(['status' => 'Ready', 'ready_at' => now()]);
+                    $activityLogger->record(action: 'order.ready', module: 'orders', description: 'Fresh chicken order marked as ready.', subject: $waitingOrder, oldValues: ['status' => 'Pending'], newValues: ['status' => 'Ready']);
                 }
 
                 $this->notifyCashiersAboutFreshChickenBatch($batch, 'ready');
             }
         });
 
-        return redirect()
-            ->route('kitchen.index')
-            ->with('success', 'Chicken batch confirmed ready.');
+        return redirect()->route('kitchen.index')->with('success', 'Chicken batch confirmed ready.');
     }
 
     public function complete(Order $order, ActivityLogger $activityLogger)
@@ -898,45 +483,23 @@ class OrderController extends Controller
         $this->authorizeOrder($order);
 
         if (! in_array($order->status, ['Paid', 'Ready'], true) || ! $order->payments()->exists()) {
-            return back()
-                ->withErrors([
-                    'order' => 'Only paid orders can be completed.',
-                ]);
+            return back()->withErrors(['order' => 'Only paid orders can be completed.']);
         }
 
         DB::transaction(function () use ($order, $activityLogger): void {
             $oldStatus = $order->status;
-            $order->update([
-                'status' => 'Completed',
-            ]);
-
-            $activityLogger->record(
-                action: 'order.completed',
-                module: 'orders',
-                description: 'Order completed.',
-                subject: $order,
-                oldValues: ['status' => $oldStatus],
-                newValues: ['status' => 'Completed'],
-            );
+            $order->update(['status' => 'Completed']);
+            $activityLogger->record(action: 'order.completed', module: 'orders', description: 'Order completed.', subject: $order, oldValues: ['status' => $oldStatus], newValues: ['status' => 'Completed']);
         });
 
-        return redirect()
-            ->route('orders.index', ['status_order' => $order->order_id])
-            ->with(
-                'success',
-                'Order completed successfully.'
-            );
+        return redirect()->route('orders.index', ['status_order' => $order->order_id])->with('success', 'Order completed successfully.');
     }
 
     private function deductOrderIngredients(Order $order, ActivityLogger $activityLogger): ?string
     {
-        $order->load([
-            'orderItems.product.productIngredients.ingredient',
-        ]);
-
+        $order->load(['orderItems.product.productIngredients.ingredient']);
         $requiredIngredients = $this->collectRequiredIngredients($order);
 
-        // 👇 GIKAN SA instanceof string, NAHIMO NANG is_string() 👇
         if (is_string($requiredIngredients)) {
             return $requiredIngredients;
         }
@@ -944,21 +507,14 @@ class OrderController extends Controller
         return $this->applyIngredientChanges($requiredIngredients, $order, $activityLogger);
     }
 
-    private function reconcileOrderIngredients(
-        Order $order,
-        array $newItems,
-        ActivityLogger $activityLogger,
-    ): ?string {
+    private function reconcileOrderIngredients(Order $order, array $newItems, ActivityLogger $activityLogger): ?string
+    {
         $previousRequirements = $this->collectRequiredIngredients($order);
-
-        // 👇 GIKAN SA instanceof string, NAHIMO NANG is_string() 👇
         if (is_string($previousRequirements)) {
             return $previousRequirements;
         }
 
         $newRequirements = $this->collectRequirementsForItems($newItems);
-
-        // 👇 GIKAN SA instanceof string, NAHIMO NANG is_string() 👇
         if (is_string($newRequirements)) {
             return $newRequirements;
         }
@@ -966,17 +522,11 @@ class OrderController extends Controller
         $ingredientChanges = [];
 
         foreach ($previousRequirements as $ingredientId => $requirement) {
-            $ingredientChanges[$ingredientId] = [
-                'ingredient_name' => $requirement['ingredient_name'],
-                'quantity' => -$requirement['quantity'],
-            ];
+            $ingredientChanges[$ingredientId] = ['ingredient_name' => $requirement['ingredient_name'], 'quantity' => -$requirement['quantity']];
         }
 
         foreach ($newRequirements as $ingredientId => $requirement) {
-            $ingredientChanges[$ingredientId] ??= [
-                'ingredient_name' => $requirement['ingredient_name'],
-                'quantity' => 0,
-            ];
+            $ingredientChanges[$ingredientId] ??= ['ingredient_name' => $requirement['ingredient_name'], 'quantity' => 0];
             $ingredientChanges[$ingredientId]['quantity'] += $requirement['quantity'];
         }
 
@@ -985,12 +535,10 @@ class OrderController extends Controller
 
     private function collectRequiredIngredients(Order $order): array|string
     {
-        $items = $order->orderItems
-            ->map(fn (OrderItem $orderItem): array => [
-                'product_id' => (int) $orderItem->product_id,
-                'quantity' => (int) $orderItem->quantity,
-            ])
-            ->all();
+        $items = $order->orderItems->map(fn (OrderItem $orderItem): array => [
+            'product_id' => (int) $orderItem->product_id,
+            'quantity' => (int) $orderItem->quantity,
+        ])->all();
 
         return $this->collectRequirementsForItems($items);
     }
@@ -1001,12 +549,7 @@ class OrderController extends Controller
             return 'This order has no items.';
         }
 
-        $products = Product::query()
-            ->with('productIngredients.ingredient')
-            ->whereIn('product_id', array_column($items, 'product_id'))
-            ->get()
-            ->keyBy('product_id');
-
+        $products = Product::query()->with('productIngredients.ingredient')->whereIn('product_id', array_column($items, 'product_id'))->get()->keyBy('product_id');
         $requiredIngredients = [];
 
         foreach ($items as $item) {
@@ -1034,26 +577,18 @@ class OrderController extends Controller
         return $requiredIngredients;
     }
 
-    private function applyIngredientChanges(
-        array $changes,
-        Order $order,
-        ActivityLogger $activityLogger,
-    ): ?string {
+    private function applyIngredientChanges(array $changes, Order $order, ActivityLogger $activityLogger): ?string
+    {
         $inventories = [];
 
         foreach ($changes as $ingredientId => $change) {
-            $inventory = Inventory::query()
-                ->where('ingredient_id', $ingredientId)
-                ->lockForUpdate()
-                ->first();
+            $inventory = Inventory::query()->where('ingredient_id', $ingredientId)->lockForUpdate()->first();
 
             if (! $inventory) {
                 return "No inventory record exists for {$change['ingredient_name']}.";
             }
 
-            if ($change['quantity'] > 0
-                && (float) $inventory->quantity < $change['quantity']
-            ) {
+            if ($change['quantity'] > 0 && (float) $inventory->quantity < $change['quantity']) {
                 return "Insufficient {$change['ingredient_name']}. Required: {$change['quantity']}, Available: {$inventory->quantity}.";
             }
 
@@ -1066,10 +601,7 @@ class OrderController extends Controller
             }
 
             $quantityDelta = -$change['quantity'];
-            $inventories[$ingredientId]->update([
-                'quantity' => (float) $inventories[$ingredientId]->quantity + $quantityDelta,
-                'last_updated' => now(),
-            ]);
+            $inventories[$ingredientId]->update(['quantity' => (float) $inventories[$ingredientId]->quantity + $quantityDelta, 'last_updated' => now()]);
 
             $stockMovement = StockMovement::create([
                 'ingredient_id' => $ingredientId,
@@ -1081,18 +613,7 @@ class OrderController extends Controller
                 'remarks' => 'Inventory updated by POS checkout.',
             ]);
 
-            $activityLogger->record(
-                action: 'stock.movement_recorded',
-                module: 'inventory',
-                description: 'Stock movement recorded for order #'.$order->order_id.'.',
-                subject: $stockMovement,
-                newValues: [
-                    'ingredient_id' => $stockMovement->ingredient_id,
-                    'movement_type' => $stockMovement->movement_type,
-                    'quantity' => (string) $stockMovement->quantity,
-                    'order_id' => $order->order_id,
-                ],
-            );
+            $activityLogger->record(action: 'stock.movement_recorded', module: 'inventory', description: 'Stock movement recorded for order #'.$order->order_id.'.', subject: $stockMovement, newValues: ['ingredient_id' => $stockMovement->ingredient_id, 'movement_type' => $stockMovement->movement_type, 'quantity' => (string) $stockMovement->quantity, 'order_id' => $order->order_id]);
         }
 
         return null;
@@ -1109,127 +630,76 @@ class OrderController extends Controller
         ];
     }
 
-    private function authorizeOrder(
-        Order $order
-    ): void {
+    private function authorizeOrder(Order $order): void
+    {
         $user = auth()->user();
-
-        $role =
-            $user->employee?->role?->role_name;
+        $role = $user->employee?->role?->role_name;
 
         if ($role === 'Manager') {
             return;
         }
 
-        if (
-            $role === 'Cashier' &&
-            $order->employee_id ===
-            $user->employee_id
-        ) {
+        if ($role === 'Cashier' && $order->employee_id === $user->employee_id) {
             return;
         }
 
-        abort(
-            403,
-            'You are not authorized to access this order.'
-        );
+        abort(403, 'You are not authorized to access this order.');
     }
 
     private function authorizeKitchenAction(): void
     {
         $user = auth()->user();
+        $role = $user->employee?->role?->role_name;
 
-        $role =
-            $user->employee?->role?->role_name;
-
-        if (
-            in_array(
-                $role,
-                [
-                    'Manager',
-                    'Kitchen Staff',
-                ]
-            )
-        ) {
+        // GIDUGANGAN NAKOG 'Kitchen' DINHI ARON MAKASULOD SILA
+        if (in_array($role, ['Manager', 'Kitchen Staff', 'Kitchen'])) {
             return;
         }
 
-        abort(
-            403,
-            'Only the Manager or Kitchen Staff can manage the preparation status of orders.'
-        );
+        abort(403, 'Only the Manager or Kitchen Staff can manage the preparation status of orders.');
     }
 
-    private function notifyCashiersAboutFreshChickenBatch(
-        CookingBatch $batch,
-        string $status
-    ): void {
-        $waitingOrderIds = Order::query()
-            ->where('is_fresh_chicken', true)
-            ->whereIn('status', ['Pending', 'Confirmed', 'Preparing', 'Ready'])
-            ->orderBy('order_id')
-            ->pluck('order_id')
-            ->all();
+    private function notifyCashiersAboutFreshChickenBatch(CookingBatch $batch, string $status): void
+    {
+        $waitingOrderIds = Order::query()->where('is_fresh_chicken', true)->whereIn('status', ['Pending', 'Confirmed', 'Preparing', 'Ready'])->orderBy('order_id')->pluck('order_id')->all();
 
         if ($waitingOrderIds === []) {
             return;
         }
 
-        $cashiers = User::query()
-            ->whereHas('employee', function ($employeeQuery): void {
-                $employeeQuery
-                    ->where('status', 'Active')
-                    ->whereHas('role', function ($roleQuery): void {
-                        $roleQuery->where('role_name', 'Cashier');
-                    });
-            })
-            ->get();
+        $cashiers = User::query()->whereHas('employee', function ($employeeQuery): void {
+            $employeeQuery->where('status', 'Active')->whereHas('role', function ($roleQuery): void {
+                $roleQuery->where('role_name', 'Cashier');
+            });
+        })->get();
 
         if ($cashiers->isEmpty()) {
-            throw ValidationException::withMessages([
-                'batch' => 'No active cashier account is available to notify.',
-            ]);
+            throw ValidationException::withMessages(['batch' => 'No active cashier account is available to notify.']);
         }
 
-        Notification::send(
-            $cashiers,
-            new CookingBatchNotification(
-                batchId: $batch->getKey(),
-                status: $status,
-                quantity: $batch->quantity,
-                waitingOrderCount: count($waitingOrderIds),
-                waitingOrderIds: $waitingOrderIds,
-                startedAt: $batch->started_at->toIso8601String(),
-                durationMinutes: $batch->duration_minutes,
-            )
-        );
+        Notification::send($cashiers, new CookingBatchNotification(
+            batchId: $batch->getKey(),
+            status: $status,
+            quantity: $batch->quantity,
+            waitingOrderCount: count($waitingOrderIds),
+            waitingOrderIds: $waitingOrderIds,
+            startedAt: $batch->started_at->toIso8601String(),
+            durationMinutes: $batch->duration_minutes,
+        ));
     }
 
     public function kitchen()
     {
-        $batches = CookingBatch::with('employee')
-            ->where('food_type', 'chicken')
-            ->whereDate('started_at', today())
-            ->orderByDesc('started_at')
-            ->orderByDesc('id')
-            ->get();
-
-        return view(
-            'kitchen.index',
-            compact('batches')
-        );
+        $batches = CookingBatch::with('employee')->where('food_type', 'chicken')->whereDate('started_at', today())->orderByDesc('started_at')->orderByDesc('id')->get();
+        return view('kitchen.index', compact('batches'));
     }
 
     public function resetCookingBatches(): RedirectResponse
     {
         $this->authorizeKitchenAction();
 
-        CookingBatch::query()
-            ->whereDate('started_at', today())
-            ->delete();
+        CookingBatch::query()->whereDate('started_at', today())->delete();
 
-        return redirect()
-            ->route('kitchen.index')
-            ->with('success', "Today's cooking queue has been reset.");
+        return redirect()->route('kitchen.index')->with('success', "Today's cooking queue has been reset.");
     }
 }

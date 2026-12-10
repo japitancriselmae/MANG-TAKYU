@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
 use App\Models\ActivityLog;
-use App\Models\Attendance; // Pwede ni nimo tangtangon kung wala na magamit
+use App\Models\Attendance;
 use App\Models\CookingBatch;
 use App\Models\Schedule;
 use App\Models\User;
@@ -63,82 +63,54 @@ class AuthController extends Controller
         $user = Auth::user();
 
         if (! $user instanceof User || ! $user->employee) {
-            $this->recordFailedLogin(
-                $activityLogger,
-                $email,
-                $user instanceof User ? $user : null,
-                'Login rejected because the account is not linked to an employee.',
-            );
+            $this->recordFailedLogin($activityLogger, $email, $user instanceof User ? $user : null, 'Login rejected because the account is not linked to an employee.');
             Auth::logout();
 
-            return back()->withErrors([
-                'email' => 'This account is not linked to an employee.',
-            ]);
+            return back()->withErrors(['email' => 'This account is not linked to an employee.']);
         }
 
         if ($user->employee->status !== 'Active') {
-            $this->recordFailedLogin(
-                $activityLogger,
-                $email,
-                $user,
-                'Login rejected because the employee account is inactive.',
-            );
+            $this->recordFailedLogin($activityLogger, $email, $user, 'Login rejected because the employee account is inactive.');
             Auth::logout();
 
-            return back()->withErrors([
-                'email' => 'This employee account is inactive.',
-            ]);
+            return back()->withErrors(['email' => 'This employee account is inactive.']);
         }
 
         if (! $user->employee->role) {
-            $this->recordFailedLogin(
-                $activityLogger,
-                $email,
-                $user,
-                'Login rejected because the account has no assigned role.',
-            );
+            $this->recordFailedLogin($activityLogger, $email, $user, 'Login rejected because the account has no assigned role.');
             Auth::logout();
 
-            return back()->withErrors([
-                'email' => 'This account does not have a valid role.',
-            ]);
+            return back()->withErrors(['email' => 'This account does not have a valid role.']);
         }
 
-        $isCashierOrKitchen = in_array($user->employee->role->role_name, ['Cashier', 'Kitchen Staff'], true);
+        // GIDUGANG NAKO ANG 'Kitchen' DINHI
+        $isCashierOrKitchen = in_array($user->employee->role->role_name, ['Cashier', 'Kitchen Staff', 'Kitchen'], true);
 
         if ($isCashierOrKitchen) {
-            $now = now();
-            $shiftCandidates = Schedule::query()
+            $today = now()->toDateString();
+            $yesterday = now()->copy()->subDay()->toDateString();
+
+            // Eksaktong parehas sa logic sa imong AttendanceController@store
+            $schedule = Schedule::query()
                 ->where('employee_id', $user->employee_id)
-                ->whereDate('schedule_date', '>=', $now->copy()->subDay()->toDateString())
-                ->whereDate('schedule_date', '<=', $now->toDateString())
+                ->whereDate('schedule_date', '>=', $yesterday)
+                ->whereDate('schedule_date', '<=', $today)
                 ->where('status', 'Active')
                 ->whereNotNull('start_time')
                 ->whereNotNull('end_time')
-                ->orderBy('schedule_date')
-                ->orderBy('start_time')
-                ->get();
-                
-            $todayShifts = $shiftCandidates
-                ->filter(fn (Schedule $schedule): bool => $schedule->schedule_date->toDateString() === $now->toDateString());
+                ->orderByDesc('schedule_date')
+                ->orderByDesc('start_time')
+                ->first();
 
-            // Kung wala jud siyay schedule karong adlawa, i-block siya
-            if ($todayShifts->isEmpty()) {
-                $this->recordFailedLogin(
-                    $activityLogger,
-                    $email,
-                    $user,
-                    'Login rejected because no active shift is scheduled for today.',
-                );
+            // Kung wala jud siyay schedule (karon o overnight gahapon), i-block siya
+            if (! $schedule) {
+                $this->recordFailedLogin($activityLogger, $email, $user, 'Login rejected because no active shift is scheduled for today.');
                 Auth::logout();
 
                 return back()
                     ->withErrors(['email' => 'No active shift is scheduled for today. Please contact your manager.'])
                     ->onlyInput('email');
             }
-            
-            // Wala nay auto-create sa Attendance diri. 
-            // Pasagdan lang nato siya makalog-in, unya i-redirect sa Attendance page.
         }
 
         $activityLogger->record(
@@ -149,7 +121,6 @@ class AuthController extends Controller
         );
 
         // --- REDIRECT LOGIC ---
-        // Kung Cashier o Kitchen Staff, i-redirect sa Attendance page
         if ($isCashierOrKitchen) {
             return redirect()->route('attendances.index')->with('info', 'Please click "Clock In" to start your shift.');
         }
@@ -162,7 +133,7 @@ class AuthController extends Controller
         $user = Auth::user();
 
         DB::transaction(function () use ($user, $activityLogger): void {
-            if ($user instanceof User && in_array($user->employee?->role?->role_name, ['Cashier', 'Kitchen Staff'], true)) {
+            if ($user instanceof User && in_array($user->employee?->role?->role_name, ['Cashier', 'Kitchen Staff', 'Kitchen'], true)) {
                 $now = now();
                 $attendance = Attendance::query()
                     ->with('schedule')

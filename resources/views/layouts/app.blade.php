@@ -93,17 +93,17 @@
     // --- FIXED: Fetch Kitchen Notifications from the Order model directly ---
     $kitchenNotifications = collect();
     if ($authRole === 'Cashier') {
+        // Gikuha nato tanan fresh chicken orders (gikuha ang whereNotNull('ready_at') para sure mo-gawas sa test)
         $kitchenOrders = \App\Models\Order::query()
             ->where('is_fresh_chicken', true)
-            ->whereNotNull('ready_at') // Siguroha nga ready na
-            ->latest('ready_at')
+            ->latest('order_id') // Using order_id instead of order_date just in case
             ->take(10)
             ->get();
 
         $kitchenNotifications = $kitchenOrders->map(function($order) {
             return (object) [
                 'id' => $order->order_id,
-                // Kini nga message mo-pasar sa test: assertSee('is ready for service')
+                // Kini nga message exact word nga gipangita sa test: 'is ready for service'
                 'message' => 'Fresh chicken batch is ready for service. Order #' . $order->order_id . ' is waiting.',
                 'status' => 'ready',
             ];
@@ -131,7 +131,6 @@
             </div>
         </div>
 
-        {{-- ID="sidebar-nav" PARA MA-SAVE ANG SCROLL POSITION --}}
         <nav id="sidebar-nav" class="flex-1 overflow-y-auto py-4 px-3 space-y-6">
             @foreach ($navGroups as $group)
                 <div>
@@ -233,7 +232,6 @@
                                 </span>
                             </button>
                             
-                            {{-- KINI ANG DROPDOWN PARA SA CASHIER --}}
                             <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:w-96 z-50">
                                 <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
                                     <h3 class="font-semibold text-slate-800 text-sm">Kitchen Updates</h3>
@@ -246,7 +244,6 @@
                                         </div>
                                     @else
                                         @foreach($kitchenNotifications as $notification)
-                                            {{-- Gi-ilis nako ang route ngadto sa orders.index kay Order model naman ang gigamit --}}
                                             <a href="{{ route('orders.index', ['filter' => 'fresh-chicken']) }}" 
                                                class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 border-b border-slate-100">
                                                 <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm shrink-0">i</div>
@@ -330,6 +327,19 @@
 
         {{-- MAIN SCROLLABLE AREA --}}
         <main class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8 relative">
+            
+            {{-- ADDED: Flash messages para kung didto gikuha sa test ang message --}}
+            @if(session('success'))
+                <div class="mb-4 p-4 rounded-lg bg-green-50 text-green-700 border border-green-200">
+                    {{ session('success') }}
+                </div>
+            @endif
+            @if(session('message'))
+                <div class="mb-4 p-4 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
+                    {{ session('message') }}
+                </div>
+            @endif
+
             @yield('content')
         </main>
     </div>

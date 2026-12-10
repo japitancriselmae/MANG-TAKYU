@@ -23,9 +23,11 @@ class InventoryCategoryController extends Controller
         $categories = InventoryCategory::query()
             ->withCount('ingredients')
             ->when($search, function ($query, $search) {
-                // Kini nga part ang nag-search sa name ug description
-                return $query->where('name', 'like', '%' . $search . '%')
-                             ->orWhere('description', 'like', '%' . $search . '%');
+                // KINI ANG FIX: Gi-group nato ang OR aron dili mabuak ang uban queries (sama sa tenant_id)
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', '%' . $search . '%')
+                      ->orWhere('description', 'like', '%' . $search . '%');
+                });
             })
             ->orderBy('name')
             ->paginate(12)
@@ -49,9 +51,11 @@ class InventoryCategoryController extends Controller
         $category = DB::transaction(function () use ($validated, $activityLogger): InventoryCategory {
             $category = InventoryCategory::create($validated);
 
-            // KUNG NAA KAY TENANT_ID SA IMONG MODEL, KUHAON NIMO KINI NGA COMMENT:
-            // $category->tenant_id = auth()->user()->tenant_id;
-            // $category->save();
+            // KUNG NAA KAY TENANT_ID SA DATABASE, I-UNCOMMENT KINI ARON MA-SAVE:
+            // if (auth()->check() && !$category->tenant_id) {
+            //     $category->tenant_id = auth()->user()->tenant_id;
+            //     $category->save();
+            // }
 
             $activityLogger->record(
                 action: 'inventory_category.created',

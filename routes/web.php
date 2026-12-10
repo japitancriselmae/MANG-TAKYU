@@ -75,12 +75,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/sales', SalesReportController::class)->name('reports.sales');
         Route::get('/reports/inventory', InventoryReportController::class)->name('reports.inventory');
 
-        // Inventory Categories Redirect
-        Route::get('inventory-categories', function () {
-            return redirect()->route('inventories.index', ['tab' => 'categories']);
-        })->name('inventory-categories.index');
-
-        Route::resource('inventory-categories', InventoryCategoryController::class)->except(['index']);
+        Route::resource('inventory-categories', InventoryCategoryController::class);
         Route::resource('roles', RoleController::class);
         Route::resource('employees', EmployeeController::class);
         Route::resource('schedules', ScheduleController::class);

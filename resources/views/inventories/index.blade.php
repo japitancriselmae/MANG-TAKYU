@@ -41,6 +41,42 @@
     </div>
 </div>
 
+@if ($errors->any())
+    <p role="alert" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</p>
+@endif
+
+@if ($missingRecipeStock->isNotEmpty())
+    <details class="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4" @if ($errors->any()) open @endif>
+        <summary class="cursor-pointer font-semibold text-amber-950">
+            Set up missing recipe stock ({{ $missingRecipeStock->count() }})
+        </summary>
+        <p class="mt-2 text-sm text-amber-900">
+            The cashier cannot sell products that need these ingredients. Enter the amount on hand for each ingredient you counted.
+            Leave other fields blank to skip them.
+        </p>
+        <form action="{{ route('inventories.recipe-stock') }}" method="POST" class="mt-4 space-y-4">
+            @csrf
+            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                @foreach ($missingRecipeStock as $ingredient)
+                    <label class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-100 bg-white p-3">
+                        <span class="text-sm font-medium text-slate-800">{{ $ingredient->ingredient_name }}</span>
+                        <span class="flex items-center gap-2">
+                            <input type="number" name="opening[{{ $ingredient->ingredient_id }}]"
+                                   value="{{ old('opening.'.$ingredient->ingredient_id) }}" placeholder="On hand"
+                                   min="0" max="99999999.99" step="0.01"
+                                   class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            <span class="text-xs text-slate-600">{{ $ingredient->unit }}</span>
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+            <button class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">
+                Save opening stock
+            </button>
+        </form>
+    </details>
+@endif
+
 <form method="GET" action="{{ route('inventories.index') }}" class="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-5">
     <input type="hidden" name="tab" value="stock">
     <label class="sr-only" for="inventory-search">Search stock</label>

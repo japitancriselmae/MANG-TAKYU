@@ -5,7 +5,7 @@
             $isProductsPage = request()->routeIs('products.index') && !$currentTab;
             $isRecipesPage = request()->routeIs('products.index') && $currentTab === 'recipes';
             $isInventoryPage = request()->routeIs('inventories.*');
-            $isCategoriesPage = request()->routeIs('inventory-categories.*') || (request()->routeIs('inventories.*') && $currentTab === 'categories');
+            $isCategoriesPage = request()->routeIs('inventory-categories.*');
             $isReportsPage = request()->routeIs('products.index') && $currentTab === 'reports';
         @endphp
 
@@ -34,7 +34,7 @@
         </a>
 
         {{-- Categories --}}
-        <a href="{{ route('inventories.index', ['tab' => 'categories']) }}" 
+        <a href="{{ route('inventory-categories.index') }}"
            class="whitespace-nowrap pb-3 px-1 border-b-2 font-medium text-sm {{ $isCategoriesPage ? 'border-[#E31E24] text-[#E31E24]' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
             Categories
         </a>

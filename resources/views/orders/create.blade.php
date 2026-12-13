@@ -20,6 +20,12 @@
             <div class="border-b border-slate-100 px-5 py-4">
                 <h2 class="font-bold text-slate-900">Choose a product to order</h2>
                 <p id="menuHint" class="mt-1 text-sm text-slate-500">Choose dine-in or take-out first.</p>
+                @if ($unavailable)
+                    <p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                        Ask a manager to check the recipes and stock for unavailable items.
+                        <a class="font-semibold underline" href="{{ route('orders.create') }}">Refresh menu</a> after restocking.
+                    </p>
+                @endif
             </div>
 
             @if ($products->isEmpty())
@@ -31,13 +37,15 @@
             @else
                 <div id="productMenu" class="grid grid-cols-1 gap-3 p-3 min-[380px]:grid-cols-2 sm:p-4 lg:grid-cols-3">
                     @foreach ($products as $index => $product)
+                        @php($reason = $unavailable[$product->product_id] ?? null)
                         <button type="button"
-                            class="product-card group relative overflow-hidden rounded-xl border border-slate-200 text-left transition hover:border-[#E31E24] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+                            class="product-card group relative overflow-hidden rounded-xl border border-slate-200 text-left transition enabled:hover:border-[#E31E24] enabled:hover:shadow-md disabled:cursor-not-allowed {{ $reason ? 'bg-slate-50' : 'disabled:opacity-50' }}"
+                            @if ($reason) data-unavailable disabled @endif
                             data-product-id="{{ $product->product_id }}"
                             data-product-name="{{ $product->product_name }}"
                             data-price="{{ $product->price }}"
                             data-index="{{ $index }}"
-                            aria-label="Add {{ $product->product_name }} to order">
+                            aria-label="{{ $reason ? $product->product_name.' unavailable. '.$reason : 'Add '.$product->product_name.' to order' }}">
                             @if ($product->image_path)
                                 <img src="{{ asset('storage/'.$product->image_path) }}" alt="{{ $product->product_name }}"
                                     class="aspect-[4/3] w-full object-cover" loading="lazy">
@@ -50,9 +58,13 @@
                                     <span class="whitespace-nowrap font-bold text-[#E31E24]">₱{{ number_format((float) $product->price, 2) }}</span>
                                 </span>
                                 <span class="mt-3 flex items-center justify-between">
-                                    <span class="text-xs text-slate-500">Tap to add</span>
+                                    @if ($reason)
+                                        <span class="text-xs font-semibold text-red-700">{{ $reason }}</span>
+                                    @else
+                                        <span class="text-xs text-slate-500">Tap to add</span>
+                                    @endif
                                     <span class="flex h-7 min-w-7 items-center justify-center rounded-full bg-slate-100 px-2 text-xs font-bold text-slate-600">
-                                        <span class="product-quantity" id="product-quantity-{{ $index }}">{{ (int) old('items.'.$index.'.quantity', 0) }}</span>
+                                        <span class="product-quantity" id="product-quantity-{{ $index }}">{{ (int) $previousQuantities->get($product->product_id, 0) }}</span>
                                     </span>
                                 </span>
                             </span>
@@ -69,13 +81,13 @@
                 <h3 class="text-sm font-bold text-slate-800">Suggestive sell</h3>
                 <p class="mt-1 text-xs text-slate-500">Offer an add-on or upsize from the available menu. Tap a quick pick to add it.</p>
                 <div id="suggestedProducts" class="mt-3 flex flex-wrap gap-2">
-                    @foreach ($products->take(4) as $product)
+                    @foreach ($suggestedProducts as $product)
                         <button type="button" data-suggestion-id="{{ $product->product_id }}"
                             class="suggestion-button rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#E31E24] hover:text-[#E31E24] disabled:hidden">
                             + {{ $product->product_name }} · ₱{{ number_format((float) $product->price, 2) }}
                         </button>
                     @endforeach
-                    @if ($products->isEmpty())
+                    @if ($suggestedProducts->isEmpty())
                         <span class="text-xs text-slate-400">No add-ons are available yet.</span>
                     @endif
                 </div>
@@ -142,6 +154,9 @@
                 <div id="totalAmount" class="mt-1 text-3xl font-extrabold tabular-nums">₱0.00</div>
             </div>
 
+            <p id="stockWarning" role="alert" hidden class="mt-3 text-sm font-semibold text-red-700">
+                Remove unavailable items from the cart before payment.
+            </p>
             <button type="button" id="reviewOrderButton"
                 class="mt-5 w-full rounded-xl bg-[#E31E24] py-3.5 font-bold text-white shadow-lg shadow-red-500/20 transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">
                 Review Order & Payment
@@ -248,6 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cartCount = document.getElementById('cartCount');
     
     const quantityFor = (card) => Number(card.querySelector('.product-quantity').textContent) || 0;
+    const hasUnavailableItems = () => productCards.some(card => card.hasAttribute('data-unavailable') && quantityFor(card) > 0);
     const selectedType = () => orderTypeInputs.find((input) => input.checked)?.value || '';
     const formatMoney = (value) => '₱' + value.toFixed(2);
     const getTotal = () => productCards.reduce((sum, card) => sum + Number(card.dataset.price) * quantityFor(card), 0);
@@ -326,16 +342,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateMenuState() {
         const hasType = Boolean(selectedType());
-        productCards.forEach((card) => { card.disabled = !hasType; });
+        productCards.forEach((card) => { card.disabled = !hasType || card.hasAttribute('data-unavailable'); });
         document.getElementById('menuHint').textContent = hasType
             ? 'Tap a product again to increase its quantity.'
             : 'Choose dine-in or take-out first.';
         selectedOrderType.textContent = selectedType() || 'Not selected';
+        updateCart();
     }
 
     function addProduct(productId) {
         const card = productCards.find((item) => item.dataset.productId === String(productId));
-        if (!card || !selectedType()) {
+        if (!card || card.disabled) {
             return;
         }
 
@@ -388,6 +405,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 button.type = 'button';
                 button.className = 'flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 font-bold text-slate-700 hover:border-[#E31E24] hover:text-[#E31E24]';
                 button.textContent = label;
+                button.disabled = change > 0 && card.hasAttribute('data-unavailable');
                 button.setAttribute('aria-label', `${change > 0 ? 'Add' : 'Remove'} one ${card.dataset.productName}`);
                 button.addEventListener('click', () => {
                     card.querySelector('.product-quantity').textContent = Math.max(0, quantityFor(card) + change);
@@ -416,6 +434,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         updateChange(total);
         updateReviewItems();
+        const blocked = hasUnavailableItems();
+        document.getElementById('stockWarning').hidden = !blocked;
+        reviewOrderButton.disabled = blocked;
         document.querySelectorAll('.suggestion-button').forEach((button) => {
             const suggestedCard = productCards.find((card) => card.dataset.productId === button.dataset.suggestionId);
             button.disabled = !selectedType() || (suggestedCard && quantityFor(suggestedCard) > 0);
@@ -480,6 +501,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     form.addEventListener('submit', (event) => {
+        if (hasUnavailableItems()) {
+            event.preventDefault();
+            return;
+        }
+
         if (!productCards.some((card) => quantityFor(card) > 0)) {
             event.preventDefault();
             alert('Add at least one product before confirming the order.');
@@ -495,7 +521,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize state
     updateMenuState();
-    updateCart();
     updatePaymentMethod();
 });
 </script>

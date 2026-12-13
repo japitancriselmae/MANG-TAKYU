@@ -88,6 +88,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('products', ProductController::class);
         Route::resource('ingredients', IngredientController::class);
         Route::resource('inventories', InventoryController::class);
+        Route::post('inventories/recipe-stock', [InventoryController::class, 'storeRecipeStock'])->name('inventories.recipe-stock');
         
         Route::post('inventories/import', [StockImportController::class, 'store'])->name('inventories.import');
         Route::resource('stock-movements', StockMovementController::class)->except(['edit', 'update', 'destroy']);

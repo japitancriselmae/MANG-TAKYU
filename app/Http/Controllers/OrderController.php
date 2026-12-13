@@ -12,6 +12,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Notifications\CookingBatchNotification;
 use App\Services\ActivityLogger;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,9 +60,25 @@ class OrderController extends Controller
         return view('orders.index', compact('orders', 'filter', 'pendingOrdersCount', 'autoOpenOrderId'));
     }
 
-    public function create()
+    public function create(): View
     {
-        $products = Product::where('status', 'Active')->orderBy('product_name')->get();
+        $products = Product::query()
+            ->where('status', 'Active')
+            ->with('productIngredients.ingredient.inventories')
+            ->orderBy('product_name')
+            ->get();
+
+        $unavailable = [];
+        foreach ($products as $product) {
+            $reason = $this->unavailableReason($product);
+            if ($reason !== null) {
+                $unavailable[$product->product_id] = $reason;
+            }
+        }
+
+        $suggestedProducts = $products->reject(fn (Product $product): bool => isset($unavailable[$product->product_id]))->take(4);
+        $previousQuantities = collect(old('items', []))->pluck('quantity', 'product_id');
+
         $chickenBatches = CookingBatch::query()
             ->where('food_type', 'chicken')
             ->where('status', 'cooking')
@@ -69,7 +86,32 @@ class OrderController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        return view('orders.create', compact('chickenBatches', 'products'));
+        return view('orders.create', compact('chickenBatches', 'products', 'unavailable', 'suggestedProducts', 'previousQuantities'));
+    }
+
+    private function unavailableReason(Product $product): ?string
+    {
+        if ($product->productIngredients->isEmpty()) {
+            return 'Recipe missing';
+        }
+
+        $missing = [];
+        $insufficient = [];
+        foreach ($product->productIngredients as $recipeItem) {
+            $ingredient = $recipeItem->ingredient;
+            $inventory = $ingredient?->inventories->first();
+            if (! $inventory) {
+                $missing[] = $ingredient?->ingredient_name ?? 'Unknown ingredient';
+            } elseif ((float) $inventory->quantity < (float) $recipeItem->quantity_required) {
+                $insufficient[] = $ingredient->ingredient_name;
+            }
+        }
+
+        if ($missing !== []) {
+            return 'Stock not set up: '.implode(', ', $missing);
+        }
+
+        return $insufficient === [] ? null : 'Not enough stock: '.implode(', ', $insufficient);
     }
 
     public function store(Request $request, ActivityLogger $activityLogger)
@@ -497,7 +539,7 @@ class OrderController extends Controller
 
     private function deductOrderIngredients(Order $order, ActivityLogger $activityLogger): ?string
     {
-        $order->load(['orderItems.product.productIngredients.ingredient']);
+        $order->load('orderItems');
         $requiredIngredients = $this->collectRequiredIngredients($order);
 
         if (is_string($requiredIngredients)) {
@@ -579,28 +621,29 @@ class OrderController extends Controller
 
     private function applyIngredientChanges(array $changes, Order $order, ActivityLogger $activityLogger): ?string
     {
-        $inventories = [];
+        $changes = array_filter($changes, fn (array $change): bool => round($change['quantity'], 2) != 0);
+        $inventories = Inventory::query()
+            ->whereIn('ingredient_id', array_keys($changes))
+            ->orderBy('ingredient_id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('ingredient_id');
 
         foreach ($changes as $ingredientId => $change) {
-            $inventory = Inventory::query()->where('ingredient_id', $ingredientId)->lockForUpdate()->first();
+            $inventory = $inventories->get($ingredientId);
 
             if (! $inventory) {
-                return "No inventory record exists for {$change['ingredient_name']}.";
+                return "Stock is not set up for {$change['ingredient_name']}. Ask a manager to enter opening stock in Stock Items.";
             }
 
-            if ($change['quantity'] > 0 && (float) $inventory->quantity < $change['quantity']) {
-                return "Insufficient {$change['ingredient_name']}. Required: {$change['quantity']}, Available: {$inventory->quantity}.";
+            $required = round($change['quantity'], 2);
+            if ($required > 0 && (float) $inventory->quantity < $required) {
+                return "Insufficient {$change['ingredient_name']}. Required: {$required}, Available: {$inventory->quantity}.";
             }
-
-            $inventories[$ingredientId] = $inventory;
         }
 
         foreach ($changes as $ingredientId => $change) {
-            if ($change['quantity'] == 0) {
-                continue;
-            }
-
-            $quantityDelta = -$change['quantity'];
+            $quantityDelta = -round($change['quantity'], 2);
             $inventories[$ingredientId]->update(['quantity' => (float) $inventories[$ingredientId]->quantity + $quantityDelta, 'last_updated' => now()]);
 
             $stockMovement = StockMovement::create([

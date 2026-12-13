@@ -100,7 +100,7 @@
     <div class="flex items-center justify-between mb-6">
         <h2 class="text-xl font-bold text-slate-800">Product Recipes</h2>
         <a href="{{ route('product-ingredients.create') }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E31E24] hover:bg-red-700 text-white font-semibold shadow-lg shadow-red-500/20 transition">
-            + Add Recipe Ingredient
+            + Add Recipe Ingredients
         </a>
     </div>
     
@@ -117,19 +117,27 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @foreach ($productIngredients as $recipe)
-                            <tr class="hover:bg-slate-50 transition">
-                                <td class="px-6 py-4 font-semibold text-slate-800">{{ $recipe->product->product_name ?? 'Unknown' }}</td>
-                                <td class="px-6 py-4 text-slate-700">{{ $recipe->ingredient->ingredient_name ?? 'Unknown' }} ({{ $recipe->ingredient->unit ?? '' }})</td>
-                                <td class="px-6 py-4 font-bold text-slate-700">{{ number_format($recipe->quantity_required, 2) }}</td>
-                                <td class="px-6 py-4 text-right">
-                                    <a href="{{ route('product-ingredients.edit', $recipe) }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-100 text-blue-700 hover:bg-blue-200">Edit</a>
-                                    <form action="{{ route('product-ingredients.destroy', $recipe) }}" method="POST" class="inline" onsubmit="return confirm('Remove this ingredient?');">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-100 text-red-700 hover:bg-red-200">Delete</button>
-                                    </form>
-                                </td>
-                            </tr>
+                        @foreach ($productIngredients->groupBy('product_id') as $recipeItems)
+                            @foreach ($recipeItems as $recipe)
+                                <tr class="hover:bg-slate-50 transition">
+                                    @if ($loop->first)
+                                        <th scope="rowgroup" rowspan="{{ $recipeItems->count() }}" class="px-6 py-4 align-top font-semibold text-slate-800">
+                                            <a href="{{ route('products.show', $recipe->product_id) }}" class="hover:underline">{{ $recipe->product->product_name ?? 'Unknown' }}</a>
+                                            <a href="{{ route('product-ingredients.create', ['product_id' => $recipe->product_id]) }}"
+                                               class="mt-2 block text-xs font-semibold text-red-700 hover:underline">+ Add ingredients</a>
+                                        </th>
+                                    @endif
+                                    <td class="px-6 py-4 text-slate-700">{{ $recipe->ingredient->ingredient_name ?? 'Unknown' }} ({{ $recipe->ingredient->unit ?? '' }})</td>
+                                    <td class="px-6 py-4 font-bold text-slate-700">{{ number_format($recipe->quantity_required, 2) }}</td>
+                                    <td class="px-6 py-4 text-right">
+                                        <a href="{{ route('product-ingredients.edit', $recipe) }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-100 text-blue-700 hover:bg-blue-200">Edit</a>
+                                        <form action="{{ route('product-ingredients.destroy', $recipe) }}" method="POST" class="inline" onsubmit="return confirm('Remove this ingredient?');">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-100 text-red-700 hover:bg-red-200">Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
                         @endforeach
                     </tbody>
                 </table>

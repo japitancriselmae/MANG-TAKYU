@@ -6,8 +6,11 @@ use App\Models\Ingredient;
 use App\Models\Product;
 use App\Models\ProductIngredient;
 use App\Services\ActivityLogger;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ProductIngredientController extends Controller
 {
@@ -18,9 +21,11 @@ class ProductIngredientController extends Controller
             ->with('success', 'Recipe management is now under the Inventory workspace.');
     }
 
-    public function create(Request $request)
+    public function create(): View
     {
-        $products = Product::where('status', 'Active')
+        $products = Product::query()
+            ->where('status', 'Active')
+            ->with('productIngredients:product_id,ingredient_id')
             ->orderBy('product_name')
             ->get();
 
@@ -28,72 +33,59 @@ class ProductIngredientController extends Controller
             ->orderBy('ingredient_name')
             ->get();
 
-        return view(
-            'product-ingredients.create',
-            compact(
-                'products',
-                'ingredients'
-            )
-        );
+        return view('product-ingredients.create', compact('products', 'ingredients'));
     }
 
-    public function store(Request $request, ActivityLogger $activityLogger)
+    public function store(Request $request, ActivityLogger $activityLogger): RedirectResponse
     {
         $validated = $request->validate([
-            'product_id' => [
-                'required',
-                'exists:products,product_id',
-            ],
-            'ingredient_id' => [
-                'required',
-                'exists:ingredients,ingredient_id',
-            ],
-            'quantity_required' => [
-                'required',
-                'numeric',
-                'min:0.01',
-            ],
+            'product_id' => ['required', 'integer', 'exists:products,product_id,status,Active'],
+            'ingredients' => ['required', 'array', 'min:1'],
+            'ingredients.*' => ['array:ingredient_id,quantity_required'],
+            'ingredients.*.ingredient_id' => ['required', 'integer', 'distinct'],
+            'ingredients.*.quantity_required' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+        ], [
+            'ingredients.required' => 'Select at least one ingredient.',
+            'ingredients.*.ingredient_id.distinct' => 'Select each ingredient only once.',
+        ], [
+            'ingredients.*.quantity_required' => 'quantity per serving',
         ]);
 
-        $duplicate = ProductIngredient::where(
-            'product_id',
-            $validated['product_id']
-        )
-            ->where(
-                'ingredient_id',
-                $validated['ingredient_id']
-            )
-            ->exists();
-
-        if ($duplicate) {
-            return back()
-                ->withErrors([
-                    'ingredient_id' => 'This ingredient is already part of this product recipe.',
-                ])
-                ->withInput();
-        }
-
         DB::transaction(function () use ($validated, $activityLogger): void {
-            $productIngredient = ProductIngredient::create($validated);
+            $product = Product::query()->where('status', 'Active')->lockForUpdate()->findOrFail($validated['product_id']);
+            $ingredientIds = array_column($validated['ingredients'], 'ingredient_id');
 
-            $activityLogger->record(
-                action: 'product.recipe_item_added',
-                module: 'products',
-                description: 'Ingredient added to product recipe.',
-                subject: $productIngredient,
-                newValues: $this->auditValues($productIngredient),
-            );
+            if (Ingredient::query()->where('status', 'Active')->whereKey($ingredientIds)->count() !== count($ingredientIds)) {
+                throw ValidationException::withMessages([
+                    'ingredients' => 'One or more ingredients are no longer available. Please review your selection.',
+                ]);
+            }
+
+            if ($product->productIngredients()->whereIn('ingredient_id', $ingredientIds)->exists()) {
+                throw ValidationException::withMessages([
+                    'ingredients' => 'An ingredient is already in this recipe. Review your selection and try again.',
+                ]);
+            }
+
+            foreach ($validated['ingredients'] as $ingredient) {
+                $productIngredient = $product->productIngredients()->create([
+                    'ingredient_id' => $ingredient['ingredient_id'],
+                    'quantity_required' => $ingredient['quantity_required'] ?? 1,
+                ]);
+
+                $activityLogger->record(
+                    action: 'product.recipe_item_added',
+                    module: 'products',
+                    description: 'Ingredient added to product recipe.',
+                    subject: $productIngredient,
+                    newValues: $this->auditValues($productIngredient),
+                );
+            }
         });
 
         return redirect()
-            ->route(
-                'products.show',
-                $validated['product_id']
-            )
-            ->with(
-                'success',
-                'Ingredient added to product recipe successfully.'
-            );
+            ->route('products.index', ['tab' => 'recipes'])
+            ->with('success', 'Recipe saved successfully.');
     }
 
     public function show(ProductIngredient $productIngredient)

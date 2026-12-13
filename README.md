@@ -1,99 +1,184 @@
-# MANG TAKYU Management System
+<p align="center">
+  <img src="public/images/mang-takyu-logo.png" alt="Mang Takyu" width="140">
+</p>
 
-MANG TAKYU is a Laravel web app for managing a fried-chicken restaurant. It brings point-of-sale orders, kitchen preparation, payments, ingredients and stock, staff schedules, attendance, and reports into one system.
+# Mang Takyu Management System
 
-## What the system does
+Mang Takyu connects the cashier, kitchen, and stockroom in one Laravel application. When a cashier checks out an order, the app records payment and deducts ingredients using the product recipes. For fresh chicken orders, the kitchen can notify cashiers when a batch is ready.
 
-- **Orders and payments:** Cashiers create dine-in or take-out orders, record payments, and track order status.
-- **Kitchen operations:** Kitchen staff use the kitchen queue, update preparation status, and track fresh-chicken cooking batches.
-- **Inventory:** Managers manage ingredients, categories, recipes, stock movements, low-stock alerts, and inventory reports. Stock can be imported from a validated CSV file.
-- **Staff and attendance:** Managers manage employees, login accounts, roles, shift templates, schedules, clock-ins, clock-outs, and attendance proof photos.
-- **Reports and activity history:** Managers review sales, transaction, inventory, and daily reports. Authorized users can review activity logs.
+[Quick start](#quick-start) · [First sale](#first-sale) · [Stock import](#stock-import) · [Docker commands](#docker-commands) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
-## Main workflow
+## Quick start
 
-1. A Manager signs in and sets up products, ingredients, recipes, and opening stock.
-2. The Manager creates employee records and login accounts, then assigns shifts on the schedule.
-3. A Cashier signs in for a scheduled shift, clocks in, creates orders, and records payments. Recipe-linked stock is deducted as orders are processed.
-4. Kitchen staff work from the kitchen queue and update order preparation. Fresh-chicken batches use a timer before waiting orders can be marked ready.
-5. The Manager reviews stock alerts, reports, attendance, and activity history.
+Start **Docker Desktop** and open **PowerShell** in the folder containing [docker-compose.yml](docker-compose.yml). Docker builds the frontend and installs PHP dependencies, so you only need Docker with Compose for this setup.
 
-The built-in role names are **Admin**, **Manager**, **Cashier**, and **Kitchen**. Existing accounts with the older **Kitchen Staff** role name are also supported. Cashier and Kitchen accounts need an active shift scheduled for today (or an overnight shift that began yesterday) before they can sign in.
-
-## Run with Docker Desktop on Windows
-
-Open PowerShell in the project folder. Build the full website image:
+Keep database exports outside the project folder. The [Dockerfile](Dockerfile) copies the project into the image, and [.dockerignore](.dockerignore) currently allows SQL files.
 
 ```powershell
-docker build -t mang-takyu-web:latest .
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail 30 app
 ```
 
-Start the website with a persistent SQLite database:
+Wait for `db` to become healthy and for Apache to start, then open [http://localhost:8000](http://localhost:8000). The first build can take a few minutes.
+
+| Service | What runs | What persists |
+| --- | --- | --- |
+| `app` | Laravel 13 on PHP 8.4 and Apache, published on port 8000 | `laravel_storage` holds uploads and the generated application key |
+| `db` | MariaDB 10.11, reachable by the app at `db:3306` | `mariadb_data` holds the `mang_takyu_db` database |
+
+On startup, the [entrypoint](docker/render-entrypoint.sh) runs migrations, sets up roles, and checks for an initial Manager. The default Compose configuration uses local development credentials and enables debug mode.
+
+### Create the first Manager
+
+A fresh database has no default login. If the logs say `Initial Manager credentials are not configured; setup was skipped.`, run this block once. Choose a password of **16 to 128 characters**. PowerShell hides it as you type.
 
 ```powershell
-docker run -d --name mang-takyu-web -p 8000:10000 `
-  -v mang-takyu-web-data:/var/www/html/storage/app `
-  -e DB_CONNECTION=sqlite `
-  -e DB_DATABASE=/var/www/html/storage/app/database.sqlite `
-  mang-takyu-web:latest
-```
-
-Open [http://localhost:8000](http://localhost:8000).
-
-### Create the first Manager login
-
-On a brand-new database, the container skips Manager setup unless credentials are provided. After starting the container, run this in PowerShell and choose a password of at least 16 characters. The password prompt is hidden as you type.
-
-```powershell
-$securePassword = Read-Host "Choose a Manager password (16+ characters)" -AsSecureString
-$passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+$managerEmail = Read-Host "Manager email"
+$securePassword = Read-Host "Manager password" -AsSecureString
+$managerLogin = [PSCredential]::new($managerEmail, $securePassword)
 
 try {
-    $managerPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
-    docker exec -e "INITIAL_MANAGER_EMAIL=manager@example.com" -e "INITIAL_MANAGER_PASSWORD=$managerPassword" -e "INITIAL_MANAGER_FIRST_NAME=Store" -e "INITIAL_MANAGER_LAST_NAME=Manager" mang-takyu-web php artisan mang-takyu:bootstrap-manager
+    $env:INITIAL_MANAGER_PASSWORD = $managerLogin.GetNetworkCredential().Password
+    docker compose exec -T -e INITIAL_MANAGER_PASSWORD `
+        -e "INITIAL_MANAGER_EMAIL=$managerEmail" `
+        -e INITIAL_MANAGER_FIRST_NAME=Store `
+        -e INITIAL_MANAGER_LAST_NAME=Manager `
+        app php artisan mang-takyu:bootstrap-manager --no-interaction
 }
 finally {
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
-    $managerPassword = $null
+    Remove-Item Env:INITIAL_MANAGER_PASSWORD -ErrorAction SilentlyContinue
+    $managerLogin = $null
+    $securePassword.Dispose()
 }
 ```
 
-Use `manager@example.com` and the password you chose to sign in. This setup command does not change an existing Manager account.
+After `Initial Manager account created.` appears, sign in with the email and password you entered. If a Manager already exists, this command leaves that account unchanged.
+
+**Joining a team with existing data?** Cloning the repository does not copy a teammate's Docker volumes. Their login works only if the account exists in your database. Use a local Manager to create staff accounts, or arrange a private copy of the team's development database. SQL exports omit uploaded product photos and payment proofs.
+
+## First sale
+
+### Set up the menu and stock
+
+Sign in as a Manager and open **Inventory → Products** in the sidebar. The tabs across the top cover the setup steps below.
+
+| Tab | What to enter | Example |
+| --- | --- | --- |
+| **Categories** | An optional group for related ingredients | Poultry |
+| **Ingredients** | The ingredient name, unit, and category | Chicken Leg (Raw), pcs, Poultry |
+| **Stock Items** | Select the existing ingredient, then enter the actual quantity on hand and minimum stock | 20 pcs on hand, minimum 5 |
+| **Products** | A menu item, selling price, and active status | Fried Chicken Leg |
+| **Recipes** | Select the product and check all its ingredients. Each defaults to one unit per serving. Use **Edit** to change the amount. | 1 pc of Chicken Leg (Raw) per serving |
+
+For this example, selling two servings reduces stock from 20 to 18 pieces. Every recipe ingredient needs its own stock record. Creating an ingredient alone leaves its quantity untracked.
+
+### Set up staff
+
+1. In **Team → Employees**, create active employees with the **Cashier** and **Kitchen Staff** roles. Saving each employee also creates a login with the email and password you enter.
+2. In **Shift Templates** and **Schedule**, set up shifts. You can generate a weekly draft, review it, approve it, and publish it. Give each employee an active shift with start and end times for the day of the sale.
+3. Have staff sign in and clock in from **Attendance**. They can upload proof photos and clock out there. The app defaults to the `Asia/Manila` time zone and also accepts the role name `Kitchen`.
+
+### Take payment and prepare the order
+
+1. The cashier opens **New Order**, chooses **Dine-in** or **Take-out**, and adds active products. Select fresh chicken if the order needs a batch.
+2. For **Cash**, enter the amount received. The app calculates change. For **GCash**, enter the exact total and attach a JPG, PNG, or WebP proof of payment.
+3. Checkout records the sale, deducts stock, and shows a receipt. An ordinary order is **Completed** immediately. A fresh chicken order is **Ready** if a batch is already ready, or **Pending** while it waits.
+4. In **Kitchen Queue**, kitchen staff start a chicken batch and mark it ready after the timer finishes. Waiting paid chicken orders become **Ready**. The cashier can then complete them in **Orders**.
+
+Managers can review **Transactions**, the **Daily Report**, sales reports, and **Inventory Reports**. Managers and Admins can filter **Activity Logs** and export them as CSV. Admins also have a **User Accounts** sidebar entry.
+
+## Stock import
+
+Use **Import Stock CSV** to create new ingredients and opening stock in bulk. Save a comma-separated `.csv` file with these seven headers in this order. The data rows below are examples.
+
+```csv
+ingredient_name,category_name,unit,quantity,minimum_stock,purchase_price,status
+Chicken Leg (Raw),Poultry,pcs,20,5,35.00,Active
+Cooking Oil,Pantry,L,10,2,90.00,Active
+```
+
+- The limit is **2 MB** and **500 data rows**. Incorrect headers or too many rows reject the file.
+- Fill every column. Use `Active` or `Inactive` and nonnegative quantities and prices with at most two decimal places.
+- The importer creates missing categories. It skips invalid rows, duplicate names, and ingredients already in the database. Review the row numbers and reasons after import.
+- To correct existing quantities, use **Stock Items → Edit**. The app records the difference as an adjustment.
 
 ## Docker commands
 
-Stop and restart the website:
+Run these from the same folder as the Compose file.
+
+| Task | PowerShell command |
+| --- | --- |
+| Start or recreate the services | `docker compose up -d` |
+| Stop both services | `docker compose stop` |
+| Follow startup logs | `docker compose logs -f app db` |
+| Rebuild after pulling code or changing Blade, PHP, CSS, or JavaScript | `docker compose up -d --build app` |
+| Remove containers and keep named volumes | `docker compose down` |
+
+The image contains a copy of the source. Restarting a container reuses that copy. Rebuild to pick up edits. **Avoid `docker compose down -v` if you need the data.** It removes both named volumes, including accounts, orders, uploads, and the generated key.
+
+### Back up the local database
+
+With `db` running, create the dump inside MariaDB and copy it to the parent folder. This preserves the original bytes even in Windows PowerShell, where redirecting output with `>` can produce a UTF-16 file.
 
 ```powershell
-docker stop mang-takyu-web
-docker start mang-takyu-web
+$backup = "mang-takyu-$(Get-Date -Format yyyyMMdd-HHmmss).sql"
+docker compose exec -T db sh -c 'mariadb-dump --single-transaction -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" --result-file=/tmp/backup.sql "$MARIADB_DATABASE"'
+if ($LASTEXITCODE -eq 0) {
+    docker compose cp db:/tmp/backup.sql "..\$backup"
+}
 ```
 
-To replace the container after building a newer image, remove only the old container and run the `docker run` command above again:
+Keep the dump private. Back up the `laravel_storage` volume separately if you need the uploaded files and application key.
+
+<details>
+<summary>Alternative setup for an existing standalone SQLite installation</summary>
+
+If you previously ran the standalone container, its SQLite database lives in the `mang-takyu-web-data` volume. Compose uses a separate MariaDB database. Stop the Compose app with `docker compose stop app` to free port 8000 before starting the standalone container.
+
+For an existing stopped container, run `docker start mang-takyu-web`. To create a container when that name is free, use the original volume and the image's default internal port of 10000.
 
 ```powershell
-docker stop mang-takyu-web
-docker rm mang-takyu-web
+docker build -t mang-takyu-web:latest .
+docker run -d --name mang-takyu-web -p 8000:10000 `
+    -v mang-takyu-web-data:/var/www/html/storage/app `
+    -e DB_CONNECTION=sqlite `
+    -e DB_DATABASE=/var/www/html/storage/app/database.sqlite `
+    mang-takyu-web:latest
 ```
 
-The `mang-takyu-web-data` volume stores the SQLite database and generated app key. Keep this volume when replacing the container to retain your data. Removing the container does not remove the volume; avoid `docker volume rm mang-takyu-web-data` unless you intend to erase the database.
+Use `docker stop mang-takyu-web` before switching back to Compose.
 
-## Stock CSV format
+</details>
 
-The importer expects these exact headers in this order and accepts up to 500 data rows per file:
+## Troubleshooting
 
-```text
-ingredient_name,category_name,unit,quantity,minimum_stock,purchase_price,status
-```
+| Symptom | What to check |
+| --- | --- |
+| The login page does not open | Check `docker compose ps` and `docker compose logs --tail 50 app db`. If port 8000 is occupied, stop the other service using it. |
+| “The provided credentials are incorrect.” | Check the local account email and password. On a new installation, [create the first Manager](#create-the-first-manager). |
+| “No active shift is scheduled for today.” | Check the employee's active schedule and start and end times. Sign-in checks today and yesterday to accommodate overnight shifts. |
+| “Stock not set up” | As a Manager, open **Stock Items → Set up missing recipe stock**, enter the quantities on hand, and click **Save opening stock**. Refresh the cashier menu. |
+| “Insufficient” stock | Compare the ingredient's available quantity with the recipe amount multiplied by the number of servings. Check that the units agree. |
+| A stock item cannot be deleted | An opening balance or other movement protects the record. Edit the quantity to match the physical count, including zero if depleted. |
+| Categories still shows the stock list | Rebuild the app image, refresh the page, and select **Categories** again. It opens the category list at `/inventory-categories`. |
+| A SQL import reports an ASCII null character | Check the dump encoding. Re-export using the backup steps above or convert a UTF-16 copy to UTF-8 before importing. |
 
-Each row is validated independently. Valid rows are imported; rows with missing or invalid values, duplicate names, or existing ingredients are skipped and reported with their row number and rejection reason. Names must be unique, quantities and prices must be zero or higher with up to two decimal places, and status must be `Active` or `Inactive`.
+## Development
 
-## Development checks
+The [CI workflow](.github/workflows/build.yml) uses PHP 8.4, Composer, Node.js 22, and SQLite. The frontend uses Blade, Tailwind CSS 4, and Vite 8. The Docker runtime image excludes tests and development dependencies.
 
-With PHP and Composer dependencies installed, run the Laravel feature and unit tests with:
+For a local development checkout with PHP, Composer, Node.js, and the SQLite PHP extension installed, run these commands from PowerShell on the host.
 
 ```powershell
-php artisan test --compact
+composer install --no-interaction
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+    php artisan key:generate --no-interaction
+}
+npm ci
+npm run build
+php artisan test --compact --no-interaction
 ```
 
-Build frontend assets with `npm run build`.
+[phpunit.xml](phpunit.xml) configures an in-memory SQLite database for the test suite. The running Compose app uses MariaDB.

@@ -9,9 +9,11 @@ use App\Models\ProductIngredient;
 use App\Models\StockMovement;
 use App\Services\ActivityLogger;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class InventoryController extends Controller
 {
@@ -78,11 +80,15 @@ class InventoryController extends Controller
 
         $ingredients = Ingredient::orderBy('ingredient_name')->get();
         $categories = InventoryCategory::orderBy('name')->get();
+        $missingRecipeStock = $activeTab === 'stock'
+            ? $this->recipeIngredients()->doesntHave('inventories')->orderBy('ingredient_name')->get()
+            : collect();
 
         return view(
             'inventories.index',
             compact(
                 'inventories',
+                'missingRecipeStock',
                 'productIngredients',
                 'ingredients',
                 'categories',
@@ -133,37 +139,91 @@ class InventoryController extends Controller
         ]);
 
         DB::transaction(function () use ($validated, $activityLogger): void {
-            $inventory = Inventory::create($validated);
-
-            $activityLogger->record(
-                action: 'inventory.created',
-                module: 'inventory',
-                description: 'Inventory record created.',
-                subject: $inventory,
-                newValues: $this->auditValues($inventory),
-            );
-
-            if ((float) $inventory->quantity > 0) {
-                $stockMovement = StockMovement::create([
-                    'ingredient_id' => $inventory->ingredient_id,
-                    'user_id' => auth()->id(),
-                    'movement_type' => 'Opening Balance',
-                    'quantity' => $inventory->quantity,
-                    'movement_date' => $inventory->last_updated,
-                    'reference' => 'Initial stock',
-                    'remarks' => 'Opening balance',
-                ]);
-
-                $this->recordStockMovement($activityLogger, $stockMovement);
-            }
+            Ingredient::query()->lockForUpdate()->findOrFail($validated['ingredient_id']);
+            $this->createInventory($validated, $activityLogger);
         });
 
         return redirect()
             ->route('inventories.index')
-            ->with(
-                'success',
-                'Inventory created successfully.'
-            );
+            ->with('success', 'Inventory created successfully.');
+    }
+
+    private function recipeIngredients(): Builder
+    {
+        return Ingredient::query()->whereHas(
+            'productIngredients.product',
+            fn (Builder $query) => $query->where('status', 'Active'),
+        );
+    }
+
+    public function storeRecipeStock(Request $request, ActivityLogger $activityLogger): RedirectResponse
+    {
+        $validated = $request->validate([
+            'opening' => ['required', 'array'],
+            'opening.*' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+        ], [], ['opening.*' => 'opening quantity']);
+
+        $quantities = array_filter($validated['opening'], fn (mixed $quantity): bool => $quantity !== null);
+        if ($quantities === []) {
+            return back()->withErrors(['opening' => 'Enter at least one opening quantity.']);
+        }
+
+        DB::transaction(function () use ($quantities, $activityLogger): void {
+            $ingredients = $this->recipeIngredients()
+                ->whereKey(array_keys($quantities))
+                ->orderBy('ingredient_id')
+                ->lockForUpdate()
+                ->get();
+
+            if (array_diff_key($quantities, $ingredients->keyBy('ingredient_id')->all())) {
+                throw ValidationException::withMessages(['opening' => 'The recipes changed. Review the remaining ingredients.']);
+            }
+
+            foreach ($ingredients as $ingredient) {
+                $this->createInventory([
+                    'ingredient_id' => $ingredient->ingredient_id,
+                    'quantity' => $quantities[$ingredient->ingredient_id],
+                    'minimum_stock' => $ingredient->minimum_stock,
+                    'last_updated' => now(),
+                ], $activityLogger);
+            }
+        });
+
+        return redirect()->route('inventories.index')->with('success', 'Opening stock saved. Refresh the cashier menu to see availability.');
+    }
+
+    /**
+     * @param  array{ingredient_id: int|string, quantity: numeric-string|int|float, minimum_stock: numeric-string|int|float, last_updated: string|\DateTimeInterface}  $values
+     */
+    private function createInventory(array $values, ActivityLogger $activityLogger): void
+    {
+        if (Inventory::query()->where('ingredient_id', $values['ingredient_id'])->lockForUpdate()->exists()) {
+            throw ValidationException::withMessages(['ingredient_id' => 'Stock was already added for this ingredient. Refresh and try again.']);
+        }
+
+        $inventory = Inventory::create($values);
+
+        $activityLogger->record(
+            action: 'inventory.created',
+            module: 'inventory',
+            description: 'Inventory record created.',
+            subject: $inventory,
+            newValues: $this->auditValues($inventory),
+        );
+
+        if ((float) $inventory->quantity > 0) {
+            $stockMovement = StockMovement::create([
+                'ingredient_id' => $inventory->ingredient_id,
+                'user_id' => auth()->id(),
+                'movement_type' => 'Opening Balance',
+                'quantity' => $inventory->quantity,
+                'movement_date' => $inventory->last_updated,
+                'reference' => 'Initial stock',
+                'remarks' => 'Opening balance',
+            ]);
+
+            $this->recordStockMovement($activityLogger, $stockMovement);
+        }
     }
 
     public function show(Inventory $inventory)

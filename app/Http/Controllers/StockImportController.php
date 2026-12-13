@@ -50,7 +50,7 @@ class StockImportController extends Controller
 
         $rows = [];
         $rowNumbers = [];
-        $rowErrors = [];
+        $rejectedRows = [];
         $seenNames = [];
         $categoryNames = [];
         $rowNumber = 1;
@@ -73,7 +73,10 @@ class StockImportController extends Controller
             }
 
             if (count($values) !== count(self::CSV_HEADERS)) {
-                $rowErrors[] = "Row {$rowNumber} must contain exactly seven columns.";
+                $rejectedRows[] = [
+                    'row' => $rowNumber,
+                    'reasons' => ['The row must contain exactly seven columns.'],
+                ];
 
                 continue;
             }
@@ -94,9 +97,10 @@ class StockImportController extends Controller
             ]);
 
             if ($validator->fails()) {
-                foreach ($validator->errors()->all() as $message) {
-                    $rowErrors[] = "Row {$rowNumber}: {$message}";
-                }
+                $rejectedRows[] = [
+                    'row' => $rowNumber,
+                    'reasons' => $validator->errors()->all(),
+                ];
 
                 continue;
             }
@@ -104,7 +108,10 @@ class StockImportController extends Controller
             $nameKey = mb_strtolower($row['ingredient_name']);
 
             if (isset($seenNames[$nameKey])) {
-                $rowErrors[] = "Row {$rowNumber}: ingredient name duplicates row {$seenNames[$nameKey]}.";
+                $rejectedRows[] = [
+                    'row' => $rowNumber,
+                    'reasons' => ["Ingredient name duplicates row {$seenNames[$nameKey]} in this file."],
+                ];
 
                 continue;
             }
@@ -119,19 +126,26 @@ class StockImportController extends Controller
             $rowNumbers[] = $rowNumber;
         }
 
-        if ($rows === []) {
-            $rowErrors[] = 'The CSV has no stock rows to import.';
-        }
-
         $existingNames = Ingredient::query()->pluck('ingredient_name')
             ->map(static fn (string $name): string => mb_strtolower(trim($name)))
             ->flip();
 
+        $importableRows = [];
+
         foreach ($rows as $index => $row) {
             if ($existingNames->has(mb_strtolower($row['ingredient_name']))) {
-                $rowErrors[] = 'Row '.$rowNumbers[$index].": ingredient '{$row['ingredient_name']}' already exists.";
+                $rejectedRows[] = [
+                    'row' => $rowNumbers[$index],
+                    'reasons' => ["Ingredient '{$row['ingredient_name']}' already exists."],
+                ];
+
+                continue;
             }
+
+            $importableRows[] = $row;
         }
+
+        $rows = $importableRows;
 
         $existingCategories = InventoryCategory::query()
             ->get(['id', 'name'])
@@ -151,17 +165,7 @@ class StockImportController extends Controller
         }
         unset($row);
 
-        if ($rowErrors !== []) {
-            $visibleErrors = array_slice($rowErrors, 0, 10);
-
-            if (count($rowErrors) > 10) {
-                $visibleErrors[] = (count($rowErrors) - 10).' additional error(s) were omitted.';
-            }
-
-            throw ValidationException::withMessages([
-                'file' => $visibleErrors,
-            ]);
-        }
+        usort($rejectedRows, static fn (array $firstRow, array $secondRow): int => $firstRow['row'] <=> $secondRow['row']);
 
         DB::transaction(function () use ($rows, $activityLogger): void {
             $categoryIds = InventoryCategory::query()
@@ -252,6 +256,9 @@ class StockImportController extends Controller
 
         return redirect()
             ->route('inventories.index', ['tab' => 'import'])
-            ->with('success', count($rows).' stock item(s) imported successfully.');
+            ->with('import_result', [
+                'imported_count' => count($rows),
+                'rejected_rows' => $rejectedRows,
+            ]);
     }
 }

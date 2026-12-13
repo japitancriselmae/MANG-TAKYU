@@ -59,7 +59,8 @@ COPY . .
 COPY --from=assets /app/public/build ./public/build
 COPY docker/render-entrypoint.sh /usr/local/bin/render-entrypoint
 
-RUN php artisan package:discover --ansi \
+RUN rm -f bootstrap/cache/*.php \
+    && php artisan package:discover --ansi \
     && mkdir -p storage/app/public storage/framework/cache storage/framework/sessions storage/framework/views storage/logs \
     && php artisan storage:link \
     && chmod +x /usr/local/bin/render-entrypoint \

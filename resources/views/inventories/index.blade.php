@@ -322,13 +322,13 @@
 <div class="mx-auto max-w-3xl space-y-5">
     <div>
         <h2 class="text-xl font-bold text-slate-800">Import stock from CSV</h2>
-        <p class="mt-1 text-sm text-slate-600">Upload ingredients and their starting quantities. The file is fully checked first; if any row has an error, none of its stock will be imported.</p>
+        <p class="mt-1 text-sm text-slate-600">Upload ingredients and their starting quantities. Valid rows will be imported; rows with errors will be skipped with a reason.</p>
     </div>
 
     <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <p class="text-sm font-semibold text-slate-800">Required columns</p>
         <code class="mt-2 block overflow-x-auto rounded-lg bg-slate-50 p-3 text-sm text-slate-700">ingredient_name,category_name,unit,quantity,minimum_stock,purchase_price,status</code>
-        <p class="mt-2 text-xs text-slate-500">Keep the headers in this order. Each row creates an ingredient and opening stock; categories are created when needed. Ingredient names must be new, status must be Active or Inactive, and quantities and prices must be zero or higher with up to two decimal places. One invalid row prevents the whole file from importing.</p>
+        <p class="mt-2 text-xs text-slate-500">Keep the headers in this order. Each valid row creates an ingredient and opening stock; categories are created when needed. Ingredient names must be new, status must be Active or Inactive, and quantities and prices must be zero or higher with up to two decimal places. Invalid rows are skipped and listed below with their reasons.</p>
 
         <form action="{{ route('inventories.import') }}" method="POST" enctype="multipart/form-data" class="mt-6 space-y-4">
             @csrf
@@ -349,6 +349,27 @@
             </div>
             <button type="submit" class="rounded-xl bg-[#E31E24] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700">Import stock</button>
         </form>
+
+        @if (session()->has('import_result'))
+            @php($importResult = session('import_result'))
+            <div role="status" aria-live="polite" class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                <p class="font-semibold">CSV import complete</p>
+                <p class="mt-1">{{ $importResult['imported_count'] }} row(s) imported; {{ count($importResult['rejected_rows']) }} row(s) skipped.</p>
+
+                @if ($importResult['imported_count'] === 0 && $importResult['rejected_rows'] === [])
+                    <p class="mt-2">The file did not contain any stock rows.</p>
+                @endif
+
+                @if ($importResult['rejected_rows'] !== [])
+                    <p class="mt-3 font-semibold">Rows skipped and why</p>
+                    <ul class="mt-2 list-inside list-disc space-y-1 break-words">
+                        @foreach ($importResult['rejected_rows'] as $rejectedRow)
+                            <li><span class="font-semibold">Row {{ $rejectedRow['row'] }}:</span> {{ implode(' ', $rejectedRow['reasons']) }}</li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        @endif
     </div>
 </div>
 

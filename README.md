@@ -86,7 +86,7 @@ The importer expects these exact headers in this order and accepts up to 500 dat
 ingredient_name,category_name,unit,quantity,minimum_stock,purchase_price,status
 ```
 
-Every row is validated before import. Names must be unique, quantities and prices must be zero or higher with up to two decimal places, and status must be `Active` or `Inactive`. If any row is invalid, the file is not imported.
+Each row is validated independently. Valid rows are imported; rows with missing or invalid values, duplicate names, or existing ingredients are skipped and reported with their row number and rejection reason. Names must be unique, quantities and prices must be zero or higher with up to two decimal places, and status must be `Active` or `Inactive`.
 
 ## Development checks
 

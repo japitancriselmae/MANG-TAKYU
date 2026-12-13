@@ -17,3 +17,4 @@ storage/framework/views/*
 storage/app/private/*
 storage/app/public/*
 public/storage
+public/hot

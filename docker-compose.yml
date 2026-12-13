@@ -1,0 +1,42 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:80"
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      PORT: 80
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: mang_takyu_db
+      DB_USERNAME: mang_takyu
+      DB_PASSWORD: local_mang_takyu_dev
+    volumes:
+      - laravel_storage:/var/www/html/storage/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: mang_takyu_db
+      MARIADB_USER: mang_takyu
+      MARIADB_PASSWORD: local_mang_takyu_dev
+      MARIADB_ROOT_PASSWORD: local_root_dev_only
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  laravel_storage:
+  mariadb_data:

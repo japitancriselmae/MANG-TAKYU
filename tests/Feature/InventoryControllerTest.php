@@ -28,6 +28,7 @@ class InventoryControllerTest extends TestCase
             'ingredient_id' => $ingredient->ingredient_id,
             'quantity' => 0,
             'minimum_stock' => 0,
+            'last_updated' => now(),
         ]);
 
         $this->actingAs($manager)
@@ -52,6 +53,7 @@ class InventoryControllerTest extends TestCase
             'ingredient_id' => $ingredient->ingredient_id,
             'quantity' => 3,
             'minimum_stock' => 0,
+            'last_updated' => now(),
         ]);
 
         $this->actingAs($manager)

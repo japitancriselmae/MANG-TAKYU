@@ -1,13 +1,16 @@
-name: Laravel CI
+name: Test and deploy
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main" ]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [ "main" ]
+
+permissions:
+  contents: read
 
 jobs:
-  laravel-build:
+  test:
     runs-on: ubuntu-latest
 
     steps:
@@ -47,3 +50,15 @@ jobs:
       # SQLite in-memory ang gamiton, base sa phpunit.xml
       - name: Run Tests
         run: php artisan test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel deployment
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          test -n "$VERCEL_DEPLOY_HOOK"
+          curl --fail --show-error --silent --retry 3 --request POST "$VERCEL_DEPLOY_HOOK"

@@ -128,6 +128,12 @@
         </div>
     </div>
 
+    @if(config('deployment.commit'))
+        <div class="fixed bottom-2 inset-x-0 text-center text-xs text-white/50">
+            Deployed commit {{ substr(config('deployment.commit'), 0, 7) }}
+        </div>
+    @endif
+
     {{-- SCRIPT PARA MO-TOGGLE SA PASSWORD --}}
     <script>
         document.addEventListener('DOMContentLoaded', function() {

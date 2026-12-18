@@ -12,7 +12,7 @@ Mang Takyu connects the cashier, kitchen, and stockroom in one Laravel applicati
 
 Start **Docker Desktop** and open **PowerShell** in the folder containing [docker-compose.yml](docker-compose.yml). Docker builds the frontend and installs PHP dependencies, so you only need Docker with Compose for this setup.
 
-Keep database exports outside the project folder. The [Dockerfile](Dockerfile) copies the project into the image, and [.dockerignore](.dockerignore) currently allows SQL files.
+Keep database exports private. The Docker build excludes SQL dumps, and Git ignores `*.sql` files.
 
 ```powershell
 docker compose up -d --build
@@ -163,6 +163,29 @@ Use `docker stop mang-takyu-web` before switching back to Compose.
 | A stock item cannot be deleted | An opening balance or other movement protects the record. Edit the quantity to match the physical count, including zero if depleted. |
 | Categories still shows the stock list | Rebuild the app image, refresh the page, and select **Categories** again. It opens the category list at `/inventory-categories`. |
 | A SQL import reports an ASCII null character | Check the dump encoding. Re-export using the backup steps above or convert a UTF-16 copy to UTF-8 before importing. |
+
+## Vercel exam deployment
+
+The root [Dockerfile](Dockerfile) is selected by [vercel.json](vercel.json). Vercel's Git auto deployments are disabled; the [GitHub Actions workflow](.github/workflows/build.yml) tests pull requests and main, then calls a Vercel Deploy Hook only after main's tests pass. The app serves `/health` and displays the deployed commit when Vercel system environment variables are enabled.
+
+The repository owner should import this repository into a Vercel project, select the **Container** framework, enable access to **System Environment Variables**, and create a **Production** Deploy Hook for `main`. Add the hook URL as the GitHub Actions secret `VERCEL_DEPLOY_HOOK`; treat it like a password. After setting the environment variables, create the initial deployment manually from `main` or run the workflow on a new main push. Check the deployment history before the demonstration.
+
+Set these Vercel **Production** environment variables (use the cloud database's actual connection details):
+
+| Setting | Value |
+| --- | --- |
+| `APP_NAME`, `APP_ENV`, `APP_DEBUG`, `APP_URL` | `Mang Takyu`, `production`, `false`, and the final HTTPS site URL |
+| `APP_KEY` | One stable `base64:` key generated with `php artisan key:generate --show` |
+| `DB_CONNECTION` | `mysql` for a MySQL compatible cloud database |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Values from the cloud database provider, never the local Compose `db` host or passwords |
+| `MYSQL_ATTR_SSL_CA` | `/etc/ssl/certs/ca-certificates.crt` when the provider requires TLS, such as TiDB Cloud Starter |
+| `INITIAL_MANAGER_EMAIL`, `INITIAL_MANAGER_PASSWORD`, `INITIAL_MANAGER_FIRST_NAME`, `INITIAL_MANAGER_LAST_NAME` | Optional first account on an empty database; use a unique password of at least 16 characters |
+
+The container startup applies pending migrations and bootstraps roles and the optional first Manager. Use the Vercel deployment logs to confirm that it connected to the external database. Then check `/health`, sign in, and verify that the footer's short commit matches GitHub. Do not upload the local SQL dump to the public repository.
+
+**Uploads need separate work before production use.** Product photos, attendance proofs, and payment proofs currently use local container storage; those files can disappear when Vercel replaces an instance. Move them to durable object storage and test all upload and download flows before relying on them. Database backed sessions and cache already avoid local container state.
+
+For the live exam, prepare two small changes on separate branches, one with a relevant automated test. Have different members make each change, open PRs, wait for the test job, merge to `main`, and watch the deploy job and Vercel deployment. Confirm your Vercel plan permits deployments from each commit author before the presentation.
 
 ## Development
 

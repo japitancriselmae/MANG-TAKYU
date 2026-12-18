@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'commit' => env('VERCEL_GIT_COMMIT_SHA'),
     'initial_manager' => [
         'email' => env('INITIAL_MANAGER_EMAIL'),
         'password' => env('INITIAL_MANAGER_PASSWORD'),

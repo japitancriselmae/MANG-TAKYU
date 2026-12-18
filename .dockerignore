@@ -9,6 +9,8 @@ tests
 .env
 .env.*
 !.env.example
+*.sql
+*.csv
 database/*.sqlite
 storage/logs/*
 storage/framework/cache/*

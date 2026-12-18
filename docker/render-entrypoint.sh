@@ -3,6 +3,18 @@ set -eu
 
 port="${PORT:-10000}"
 
+if [ "${VERCEL:-}" = "1" ]; then
+    if [ -z "${APP_KEY:-}" ]; then
+        echo "APP_KEY must be configured in Vercel Environment Variables." >&2
+        exit 1
+    fi
+
+    if [ -z "${DB_CONNECTION:-}" ] || [ "$DB_CONNECTION" = "sqlite" ]; then
+        echo "Configure an external database for Vercel; local SQLite will not persist." >&2
+        exit 1
+    fi
+fi
+
 if [ -z "${APP_KEY:-}" ] && ! { [ -f .env ] && grep -q '^APP_KEY=.' .env; }; then
     app_key_file="storage/app/docker-app.key"
 

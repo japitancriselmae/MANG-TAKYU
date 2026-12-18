@@ -341,6 +341,11 @@
             @endif
 
             @yield('content')
+            @if(config('deployment.commit'))
+                <footer class="mt-8 text-center text-xs text-slate-500">
+                    Deployed commit {{ substr(config('deployment.commit'), 0, 7) }}
+                </footer>
+            @endif
         </main>
     </div>
 </div>

@@ -117,11 +117,11 @@
                     <p class="text-xs font-medium text-slate-500">Stock units</p>
                     <p class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($inventoryOverview['total_stock'], 2) }}</p>
                 </div>
-                <a href="{{ route('stock-notifications.index') }}" class="rounded-2xl border border-amber-100 bg-white p-4 shadow-sm transition hover:border-amber-300">
+                <a href="{{ route('inventories.index', ['tab' => 'stock']) }}" class="rounded-2xl border border-amber-100 bg-white p-4 shadow-sm transition hover:border-amber-300">
                     <p class="text-xs font-medium text-slate-500">Low stock</p>
                     <p class="mt-2 text-2xl font-bold text-amber-700">{{ number_format($inventoryOverview['low_stock']) }}</p>
                 </a>
-                <a href="{{ route('stock-notifications.index') }}" class="rounded-2xl border border-red-100 bg-white p-4 shadow-sm transition hover:border-red-300">
+                <a href="{{ route('inventories.index', ['tab' => 'stock']) }}" class="rounded-2xl border border-red-100 bg-white p-4 shadow-sm transition hover:border-red-300">
                     <p class="text-xs font-medium text-slate-500">Out of stock</p>
                     <p class="mt-2 text-2xl font-bold text-red-700">{{ number_format($inventoryOverview['out_of_stock']) }}</p>
                 </a>

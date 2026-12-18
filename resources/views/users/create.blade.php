@@ -95,6 +95,11 @@
                                   focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
                 </div>
 
+                <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+                    <input type="checkbox" id="show-passwords" class="rounded border-slate-300 text-[#E31E24] focus:ring-[#E31E24]">
+                    Show passwords
+                </label>
+
                 <div class="flex gap-3 pt-3">
                     <button type="submit"
                             class="px-6 py-3 rounded-xl bg-[#E31E24] hover:bg-red-700 text-white font-semibold
@@ -113,3 +118,13 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+    document.getElementById('show-passwords')?.addEventListener('change', function () {
+        const type = this.checked ? 'text' : 'password';
+        document.getElementById('password').type = type;
+        document.getElementById('password_confirmation').type = type;
+    });
+</script>
+@endpush

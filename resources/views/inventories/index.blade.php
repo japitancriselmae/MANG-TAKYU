@@ -196,6 +196,10 @@
 
 @elseif ($isIngredientsTab)
 
+@if ($errors->has('ingredient'))
+    <p role="alert" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first('ingredient') }}</p>
+@endif
+
 <div class="flex items-center justify-between mb-6">
     <div>
         <h2 class="text-xl font-bold text-slate-800">Ingredients</h2>
@@ -249,6 +253,12 @@
                                        class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-100 text-blue-700 hover:bg-blue-200 transition">
                                         Edit
                                     </a>
+                                    <form action="{{ route('ingredients.destroy', $ingredient) }}" method="POST"
+                                          onsubmit="return confirm('Delete this ingredient and its empty stock record?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-100 text-red-700 hover:bg-red-200 transition">Delete</button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Employee;
 use App\Models\Ingredient;
+use App\Models\Inventory;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -12,6 +13,54 @@ use Tests\TestCase;
 class InventoryControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_manager_can_delete_ingredient_with_empty_stock_record(): void
+    {
+        $manager = $this->createManager();
+        $ingredient = Ingredient::create([
+            'ingredient_name' => 'Demo ingredient',
+            'unit' => 'kg',
+            'minimum_stock' => 0,
+            'purchase_price' => 0,
+            'status' => 'Active',
+        ]);
+        Inventory::create([
+            'ingredient_id' => $ingredient->ingredient_id,
+            'quantity' => 0,
+            'minimum_stock' => 0,
+        ]);
+
+        $this->actingAs($manager)
+            ->delete(route('ingredients.destroy', $ingredient))
+            ->assertRedirect(route('inventories.index', ['tab' => 'ingredients']));
+
+        $this->assertDatabaseMissing('ingredients', ['ingredient_id' => $ingredient->ingredient_id]);
+        $this->assertDatabaseMissing('inventories', ['ingredient_id' => $ingredient->ingredient_id]);
+    }
+
+    public function test_manager_cannot_delete_ingredient_with_stock_on_hand(): void
+    {
+        $manager = $this->createManager();
+        $ingredient = Ingredient::create([
+            'ingredient_name' => 'Stocked ingredient',
+            'unit' => 'kg',
+            'minimum_stock' => 0,
+            'purchase_price' => 0,
+            'status' => 'Active',
+        ]);
+        Inventory::create([
+            'ingredient_id' => $ingredient->ingredient_id,
+            'quantity' => 3,
+            'minimum_stock' => 0,
+        ]);
+
+        $this->actingAs($manager)
+            ->from(route('inventories.index', ['tab' => 'ingredients']))
+            ->delete(route('ingredients.destroy', $ingredient))
+            ->assertSessionHasErrors('ingredient');
+
+        $this->assertDatabaseHas('ingredients', ['ingredient_id' => $ingredient->ingredient_id]);
+    }
 
     public function test_manager_creates_inventory_and_audits_the_opening_balance(): void
     {

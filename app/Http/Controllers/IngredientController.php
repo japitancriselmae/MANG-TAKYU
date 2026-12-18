@@ -183,11 +183,11 @@ class IngredientController extends Controller
             ->with('success', 'Ingredient updated successfully.');
     }
 
-    public function destroy(Ingredient $ingredient, ActivityLogger $activityLogger)
+    public function destroy(Ingredient $ingredient, ActivityLogger $activityLogger): \Illuminate\Http\RedirectResponse
     {
-        if ($ingredient->inventories()->exists()) {
+        if ($ingredient->inventories()->where('quantity', '>', 0)->exists()) {
             return back()->withErrors([
-                'ingredient' => 'This ingredient cannot be deleted because it has inventory records.',
+                'ingredient' => 'This ingredient cannot be deleted while it has stock on hand.',
             ]);
         }
 
@@ -205,6 +205,7 @@ class IngredientController extends Controller
 
         DB::transaction(function () use ($ingredient, $activityLogger): void {
             $oldValues = $this->auditValues($ingredient);
+            $ingredient->inventories()->delete();
             $ingredient->delete();
 
             $activityLogger->record(
@@ -217,7 +218,7 @@ class IngredientController extends Controller
         });
 
         return redirect()
-            ->route('inventories.index', ['tab' => 'stock'])
+            ->route('inventories.index', ['tab' => 'ingredients'])
             ->with('success', 'Ingredient deleted successfully.');
     }
 

@@ -58,7 +58,7 @@ class ScheduleTest extends TestCase
         $this->actingAs($user)
             ->get('/schedules/create')
             ->assertSee('From Date')
-            ->assertSee('To Date');
+            ->assertSee('Last Shift End Date');
     }
 
     public function test_manager_can_create_schedule(): void
@@ -292,7 +292,7 @@ class ScheduleTest extends TestCase
         ]);
     }
 
-    public function test_schedule_end_time_must_be_after_start_time(): void
+    public function test_overnight_shift_ends_on_the_following_date(): void
     {
         [$user, $employee] = $this->createManager();
 
@@ -300,15 +300,41 @@ class ScheduleTest extends TestCase
             ->post('/schedules', [
                 'employee_id' => $employee->employee_id,
                 'start_date' => '2026-09-18',
-                'end_date' => '2026-09-18',
+                'end_date' => '2026-09-19',
                 'start_time' => '17:00',
-                'end_time' => '08:00',
+                'end_time' => '05:00',
                 'status' => 'Active',
             ]);
 
-        $response->assertSessionHasErrors('end_time');
+        $response->assertRedirect(route('schedules.index', ['week_start_date' => '2026-09-14']));
+        $schedule = Schedule::query()->sole();
+        $this->assertSame('2026-09-18 17:00:00', $schedule->startsAt()->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-09-19 05:00:00', $schedule->endsAt()->format('Y-m-d H:i:s'));
+    }
 
-        $this->assertDatabaseCount('schedules', 0);
+    public function test_next_morning_shift_cannot_overlap_an_overnight_shift(): void
+    {
+        [$user, $employee] = $this->createManager();
+        Schedule::create([
+            'employee_id' => $employee->employee_id,
+            'schedule_date' => '2026-09-18',
+            'start_time' => '17:00',
+            'end_time' => '05:00',
+            'status' => 'Active',
+        ]);
+
+        $this->actingAs($user)
+            ->post('/schedules', [
+                'employee_id' => $employee->employee_id,
+                'start_date' => '2026-09-19',
+                'end_date' => '2026-09-19',
+                'start_time' => '04:00',
+                'end_time' => '16:00',
+                'status' => 'Active',
+            ])
+            ->assertSessionHasErrors('schedule');
+
+        $this->assertDatabaseCount('schedules', 1);
     }
 
     public function test_cashier_cannot_manage_schedules(): void

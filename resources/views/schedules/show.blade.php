@@ -44,6 +44,9 @@
             @php $formattedDate = $schedule->schedule_date->format('l, M d, Y'); @endphp
                 <p class="text-lg font-bold text-slate-800">
                     {{ $formattedDate }}
+                    @if ($schedule->endsAt() && $schedule->endsAt()->toDateString() !== $schedule->schedule_date->toDateString())
+                        <span class="block text-sm font-medium text-slate-600">Ends {{ $schedule->endsAt()->format('l, M d, Y') }}</span>
+                    @endif
                 </p>
         </div>
 

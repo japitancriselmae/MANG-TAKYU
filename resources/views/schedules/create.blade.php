@@ -47,7 +47,7 @@
                     @error('start_date')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
                 <div>
-                    <label for="end_date" class="block text-sm font-semibold text-slate-700 mb-2">To Date</label>
+                    <label for="end_date" class="block text-sm font-semibold text-slate-700 mb-2">Last Shift End Date</label>
                     <input type="date" name="end_date" id="end_date" required
                            value="{{ old('end_date', now()->toDateString()) }}"
                            class="w-full px-4 py-3 border border-slate-200 rounded-xl
@@ -55,7 +55,7 @@
                     @error('end_date')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
             </div>
-            <p class="-mt-3 text-xs text-slate-500">Both dates are included. The same shift will be scheduled each day, up to 31 days.</p>
+            <p class="-mt-3 text-xs text-slate-500">The end date is the day the last shift finishes. A 5 PM to 5 AM shift ends the next morning. Repeated shifts can span up to 31 start dates.</p>
 
             {{-- SHIFT TYPE DROPDOWN --}}
             <div>
@@ -120,6 +120,15 @@
         const shiftType = document.getElementById('shift_type');
         const startTime = document.getElementById('start_time');
         const endTime = document.getElementById('end_time');
+        const startDate = document.getElementById('start_date');
+        const endDate = document.getElementById('end_date');
+
+        function updateEndDate() {
+            if (!startDate.value) return;
+            const date = new Date(startDate.value + 'T00:00:00Z');
+            date.setUTCDate(date.getUTCDate() + (shiftType.value === 'evening' ? 1 : 0));
+            endDate.value = date.toISOString().slice(0, 10);
+        }
 
         // Function para mo-update sa oras
         function updateTimes() {
@@ -134,6 +143,8 @@
 
         // Mag-listen sa usab sa dropdown
         shiftType.addEventListener('change', updateTimes);
+        shiftType.addEventListener('change', updateEndDate);
+        startDate.addEventListener('change', updateEndDate);
 
         // I-run sad daan inig-load sa page (para mo-match sa old values kung naay error)
         if(shiftType.value) {

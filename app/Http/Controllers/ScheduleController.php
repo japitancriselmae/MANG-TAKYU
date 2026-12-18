@@ -343,7 +343,7 @@ class ScheduleController extends Controller
             'start_date' => ['required', 'date_format:Y-m-d'],
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'end_time' => ['required', 'date_format:H:i', 'different:start_time'],
             'status' => ['required', 'in:Active,Inactive'],
         ]);
 
@@ -355,7 +355,12 @@ class ScheduleController extends Controller
 
         $startDate = Carbon::parse($validated['start_date']);
         $endDate = Carbon::parse($validated['end_date']);
-        $days = (int) $startDate->diffInDays($endDate) + 1;
+        $isOvernight = $validated['end_time'] < $validated['start_time'];
+        $lastStartDate = $endDate->copy()->subDays($isOvernight ? 1 : 0);
+        if ($lastStartDate->lessThan($startDate)) {
+            return back()->withErrors(['end_date' => 'An overnight shift must end on the next day or later.'])->withInput();
+        }
+        $days = (int) $startDate->diffInDays($lastStartDate) + 1;
 
         if ($days > 31) {
             return back()
@@ -368,12 +373,24 @@ class ScheduleController extends Controller
         if ($validated['status'] === 'Active') {
             $overlap = Schedule::query()
                 ->where('employee_id', $validated['employee_id'])
-                ->whereDate('schedule_date', '>=', $validated['start_date'])
+                ->whereDate('schedule_date', '>=', $startDate->copy()->subDay()->toDateString())
                 ->whereDate('schedule_date', '<=', $validated['end_date'])
                 ->where('status', 'Active')
-                ->where('start_time', '<', $validated['end_time'])
-                ->where('end_time', '>', $validated['start_time'])
-                ->exists();
+                ->get()
+                ->contains(function (Schedule $existing) use ($startDate, $days, $validated): bool {
+                    for ($offset = 0; $offset < $days; $offset++) {
+                        $start = Carbon::parse($startDate->copy()->addDays($offset)->toDateString().' '.$validated['start_time']);
+                        $end = Carbon::parse($startDate->copy()->addDays($offset)->toDateString().' '.$validated['end_time']);
+                        if ($end->lessThanOrEqualTo($start)) {
+                            $end->addDay();
+                        }
+                        if ($existing->startsAt()?->lessThan($end) && $existing->endsAt()?->greaterThan($start)) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                });
 
             if ($overlap) {
                 return back()
@@ -384,7 +401,7 @@ class ScheduleController extends Controller
             }
         }
 
-        DB::transaction(function () use ($validated, $startDate, $days, $request, $activityLogger): void {
+        DB::transaction(function () use ($validated, $startDate, $endDate, $days, $request, $activityLogger): void {
             $firstSchedule = null;
 
             for ($dayOffset = 0; $dayOffset < $days; $dayOffset++) {
@@ -413,7 +430,7 @@ class ScheduleController extends Controller
                 newValues: [
                     'employee_id' => $validated['employee_id'],
                     'start_date' => $startDate->toDateString(),
-                    'end_date' => $startDate->copy()->addDays($days - 1)->toDateString(),
+                    'end_date' => $endDate->toDateString(),
                     'start_time' => $validated['start_time'],
                     'end_time' => $validated['end_time'],
                     'schedule_count' => $days,
@@ -457,7 +474,7 @@ class ScheduleController extends Controller
             'employee_id' => ['required', 'exists:employees,employee_id'],
             'schedule_date' => ['required', 'date_format:Y-m-d'],
             'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'end_time' => ['required', 'date_format:H:i', 'different:start_time'],
             'status' => ['required', 'in:Active,Inactive'],
         ]);
 
@@ -467,15 +484,17 @@ class ScheduleController extends Controller
                 ->withInput();
         }
 
+        $candidate = new Schedule($validated);
         $overlap = $validated['status'] === 'Active'
             && Schedule::query()
                 ->where('employee_id', $validated['employee_id'])
-                ->whereDate('schedule_date', $validated['schedule_date'])
+                ->whereDate('schedule_date', '>=', Carbon::parse($validated['schedule_date'])->subDay()->toDateString())
+                ->whereDate('schedule_date', '<=', Carbon::parse($validated['schedule_date'])->addDay()->toDateString())
                 ->where('status', 'Active')
                 ->where('schedule_id', '!=', $schedule->schedule_id)
-                ->where('start_time', '<', $validated['end_time'])
-                ->where('end_time', '>', $validated['start_time'])
-                ->exists();
+                ->get()
+                ->contains(fn (Schedule $existing): bool => $existing->startsAt()?->lessThan($candidate->endsAt())
+                    && $existing->endsAt()?->greaterThan($candidate->startsAt()));
 
         if ($overlap) {
             return back()

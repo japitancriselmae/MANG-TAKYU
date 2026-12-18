@@ -73,6 +73,10 @@
                            required minlength="8" autocomplete="new-password"
                            class="w-full px-4 py-3 border border-slate-200 rounded-xl
                                   focus:outline-none focus:border-[#E31E24] focus:ring-2 focus:ring-[#E31E24]/20 transition">
+                    <label class="mt-2 inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <input type="checkbox" id="show-password" class="rounded border-slate-300 text-[#E31E24] focus:ring-[#E31E24]">
+                        Show password
+                    </label>
                     @error('password')
                         <span class="text-red-500 text-sm mt-1 block">{{ $message }}</span>
                     @enderror
@@ -99,3 +103,11 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+    document.getElementById('show-password')?.addEventListener('change', function () {
+        document.getElementById('password').type = this.checked ? 'text' : 'password';
+    });
+</script>
+@endpush

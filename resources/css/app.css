@@ -21,3 +21,34 @@
     --color-forest-800: #14532d;
     --color-forest-900: #052e16;
 }
+
+@media print {
+    html,
+    body {
+        height: auto !important;
+        overflow: visible !important;
+        background: white !important;
+    }
+
+    #sidebar,
+    #sidebarOverlay,
+    header,
+    .no-print,
+    button[onclick="window.print()"] {
+        display: none !important;
+    }
+
+    .lg\:ml-64 {
+        margin-left: 0 !important;
+    }
+
+    main,
+    main .overflow-x-auto {
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    main {
+        padding: 0 !important;
+    }
+}

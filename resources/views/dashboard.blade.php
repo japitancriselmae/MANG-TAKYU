@@ -32,7 +32,7 @@
 <div class="flex flex-col gap-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h2 class="text-xl font-bold text-slate-800">Today's Overview THIS IS A TEST FOR THE LIVE DEMO</h2>
+            <h2 class="text-xl font-bold text-slate-800">Today's Overview TEST for CI/CD</h2>
             <p class="mt-1 text-sm text-slate-500">Orders and payment summary for today.</p>
         </div>
 

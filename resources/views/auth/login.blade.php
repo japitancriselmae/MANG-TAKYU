@@ -125,6 +125,9 @@
             <p class="mt-4 text-center text-xs text-white/30">
                 &copy; {{ date('Y') }} Mang Takyu · Arellano St., Tagum City
             </p>
+            @if (config('deployment.commit'))
+                <p class="mt-1 text-center text-xs text-white/50">Version {{ substr(config('deployment.commit'), 0, 7) }}</p>
+            @endif
         </div>
     </div>
 

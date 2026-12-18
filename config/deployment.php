@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'commit' => env('RENDER_GIT_COMMIT'),
+
     'initial_manager' => [
         'email' => env('INITIAL_MANAGER_EMAIL'),
         'password' => env('INITIAL_MANAGER_PASSWORD'),

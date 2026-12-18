@@ -1,13 +1,13 @@
-name: Laravel CI
+name: Test and deploy to Render
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main" ]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [ "main" ]
 
 jobs:
-  laravel-build:
+  test:
     runs-on: ubuntu-latest
 
     steps:
@@ -47,3 +47,20 @@ jobs:
       # SQLite in-memory ang gamiton, base sa phpunit.xml
       - name: Run Tests
         run: php artisan test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deployment for tested commit
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo 'RENDER_DEPLOY_HOOK_URL is missing from GitHub Actions secrets' >&2
+            exit 1
+          fi
+          curl --fail --show-error --silent --retry 3 --get \
+            --data-urlencode "ref=$GITHUB_SHA" \
+            "$RENDER_DEPLOY_HOOK_URL"

@@ -182,6 +182,9 @@
                     Log out
                 </button>
             </form>
+            @if (config('deployment.commit'))
+                <p class="mt-3 text-center text-xs text-white/50">Version {{ substr(config('deployment.commit'), 0, 7) }}</p>
+            @endif
         </div>
     </aside>
 

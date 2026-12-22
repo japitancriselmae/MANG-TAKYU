@@ -91,9 +91,10 @@ class DashboardTest extends TestCase
         $response->assertViewHas('pendingOrders', 1);
         $response->assertViewHas('salesToday', 200.0);
         $response->assertViewHas('salesComparison');
-        $response->assertSee('Orders Today');
-        $response->assertSee('Sales Today');
-        $response->assertSee('Sales Comparison');
+        $response->assertSee('id="dashboard-orders"', false);
+        $response->assertSee('id="dashboard-sales"', false);
+        $response->assertSeeText('₱200.00');
+        $response->assertSee('id="sales-comparison-title"', false);
         $response->assertDontSee('Completed Orders');
         $response->assertDontSee('Total Transactions');
         $response->assertSee('dashboard-date', false);
@@ -108,7 +109,7 @@ class DashboardTest extends TestCase
 
         $response = $this->actingAs($user)->get('/');
 
-        $response->assertSee('Sales Comparison');
+        $response->assertSee('id="sales-comparison-title"', false);
         $response->assertViewHas('salesComparison');
     }
 
@@ -118,7 +119,7 @@ class DashboardTest extends TestCase
 
         $response = $this->actingAs($manager)->get('/');
 
-        $response->assertSee('Sales Comparison');
+        $response->assertSee('id="sales-comparison-title"', false);
         $response->assertViewHas('salesComparison');
     }
 
@@ -186,9 +187,10 @@ class DashboardTest extends TestCase
             return $activities->count() === 1
                 && $activities->first()->reference === 'Recent delivery';
         });
-        $response->assertSee('Stock overview')
-            ->assertSee('Recent stock activity')
-            ->assertSee('Estimated inventory value');
+        $response->assertSee('id="inventory-overview-title"', false)
+            ->assertSee('id="recent-stock-activity-title"', false)
+            ->assertSeeText('Chicken')
+            ->assertSeeText('₱29.00');
     }
 
     public function test_dashboard_compares_selected_days_with_the_previous_equal_length_period(): void

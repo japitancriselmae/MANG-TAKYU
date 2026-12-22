@@ -186,7 +186,7 @@ class DashboardTest extends TestCase
             return $activities->count() === 1
                 && $activities->first()->reference === 'Recent delivery';
         });
-        $response->assertSee('Inventory overview')
+        $response->assertSee('Stock overview')
             ->assertSee('Recent stock activity')
             ->assertSee('Estimated inventory value');
     }

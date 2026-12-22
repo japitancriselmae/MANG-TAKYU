@@ -7,14 +7,14 @@
 
 @php
     $cards = [
-        [
+        'orders' => [
             'label' => 'Orders Today',
             'value' => number_format($totalOrders),
             'description' => 'Orders created today',
             'icon' => 'receipt',
             'color' => 'red',
         ],
-        [
+        'sales' => [
             'label' => 'Sales Today',
             'value' => '₱' . number_format($salesToday, 2),
             'description' => 'Payments received, less change',
@@ -32,7 +32,7 @@
 <div class="flex flex-col gap-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h2 class="text-xl font-bold text-slate-800">Today's Overview NEW TEST FOR DEMO</h2>
+            <h2 class="text-xl font-bold text-slate-800">Today's Overview</h2>
             <p class="mt-1 text-sm text-slate-500">Orders and payment summary for today.</p>
         </div>
 
@@ -55,8 +55,8 @@
     </div>
 
     <section aria-label="Today's business metrics" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        @foreach ($cards as $card)
-            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+        @foreach ($cards as $metric => $card)
+            <article id="dashboard-{{ $metric }}" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <div class="flex items-start justify-between gap-4">
                     <div class="min-w-0">
                         <p class="text-sm font-medium text-slate-500">{{ $card['label'] }}</p>
@@ -94,7 +94,7 @@
         <section aria-labelledby="inventory-overview-title" class="flex flex-col gap-5">
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h2 id="inventory-overview-title" class="text-xl font-bold text-slate-900">Stock overview</h2> 
+                    <h2 id="inventory-overview-title" class="text-xl font-bold text-slate-900">Inventory overview</h2> 
                     <p class="mt-1 text-sm text-slate-500">Live stock levels and recent movements.</p>
                 </div>
                 <a href="{{ route('inventories.index') }}" class="text-sm font-semibold text-[#E31E24] hover:underline">Open inventory →</a>

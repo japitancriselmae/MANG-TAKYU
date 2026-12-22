@@ -1,4 +1,8 @@
 name: Test and deploy to Render
+run-name: >-
+  ${{ github.event_name == 'pull_request' && 'PR CI - Validate pull request'
+      || github.ref == 'refs/heads/main' && 'CI/CD - Test and deploy to Render'
+      || 'Commit CI - Test feature branch' }}
 
 on:
   push:

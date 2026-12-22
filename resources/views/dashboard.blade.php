@@ -32,7 +32,7 @@
 <div class="flex flex-col gap-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h2 class="text-xl font-bold text-slate-800">Today's Overview TESTING FOR BACKUP DEMO</h2>
+            <h2 class="text-xl font-bold text-slate-800">Today's Overview</h2>
             <p class="mt-1 text-sm text-slate-500">Orders and payment summary for today.</p>
         </div>
 
@@ -94,7 +94,7 @@
         <section aria-labelledby="inventory-overview-title" class="flex flex-col gap-5">
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h2 id="inventory-overview-title" class="text-xl font-bold text-slate-900">Inventory overview</h2> 
+                    <h2 id="inventory-overview-title" class="text-xl font-bold text-slate-900">Stock overview</h2> 
                     <p class="mt-1 text-sm text-slate-500">Live stock levels and recent movements.</p>
                 </div>
                 <a href="{{ route('inventories.index') }}" class="text-sm font-semibold text-[#E31E24] hover:underline">Open inventory →</a>
